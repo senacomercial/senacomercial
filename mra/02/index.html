@@ -11,6 +11,11 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="pt_BR">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://e.trackplay.io" crossorigin>
+  <link rel="preconnect" href="https://secure.trackplay.io" crossorigin>
+  <link rel="dns-prefetch" href="https://e.trackplay.io">
+  <link rel="dns-prefetch" href="https://secure.trackplay.io">
+  <link rel="preload" href="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/4874a733-13ae-40dc-bf5c-5bdfba81b556.js" as="script">
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
@@ -25,46 +30,14 @@
     .header { background: transparent; }
     .container { max-width: 1200px; margin: 0 auto; padding: 16px 16px 8px; }
     .video-wrapper { width: 100%; max-width: 400px; margin: 0 auto; }
-    .vturb-embed, .player-frame {
-      display: block;
+    .tp-player {
+      position: relative;
       width: 100%;
       max-width: 400px;
+      aspect-ratio: 9 / 16 !important;
       margin: 0 auto;
       background: #000;
       overflow: hidden;
-    }
-    .player-frame { aspect-ratio: 9 / 16; position: relative; }
-    .player-frame video, .vturb-embed vturb-smartplayer, .vturb-embed iframe, .vturb-embed video {
-      display: block;
-      width: 100%;
-      height: 100%;
-      max-width: 400px;
-      margin: 0 auto;
-      background: #000;
-      object-fit: contain;
-    }
-    .player-wait {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .player-wait i {
-      width: 68px;
-      height: 68px;
-      border-radius: 50%;
-      border: 2px solid rgba(255,255,255,.85);
-      position: relative;
-    }
-    .player-wait i::after {
-      content: "";
-      position: absolute;
-      left: 27px;
-      top: 20px;
-      border-style: solid;
-      border-width: 14px 0 14px 22px;
-      border-color: transparent transparent transparent #fff;
     }
     .cta-wrapper {
       width: 100%;
@@ -176,8 +149,9 @@
   <div class="header">
     <div class="container">
       <div class="video-wrapper">
-        <div class="vturb-embed" id="player-slot"></div>
+        <div class="tp-player tp-4874a733-13ae-40dc-bf5c-5bdfba81b556 4874a733-13ae-40dc-bf5c-5bdfba81b556" style="position:relative;width:100%;aspect-ratio:9 / 16;margin:0 auto;background:#000;"></div>
       </div>
+      <script src="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/4874a733-13ae-40dc-bf5c-5bdfba81b556.js" async></script>
 
       <div class="cta-wrapper" id="cta-wrapper">
         <a id="cta-button" class="cta-button" href="https://pay.kiwify.com.br/I8T6zFu?afid=wFI12l97&amp;affiliation_id=8e33dccf-5f39-469c-847a-3f64a71c5bd8&amp;catalog_product_id=393c7316-7d88-406e-ac0e-908cba6fbd6e&amp;utm_source=geniuz&amp;utm_medium=affiliate_page&amp;utm_campaign=metodo-renda-anonima-mra">
@@ -200,14 +174,13 @@
   <script>
   (function () {
     /*
-      Vídeo novo: subir o MP4 no VTurb (ConverteAI), a mesma hospedagem da mra001.
-      Trocar só VTURB_PLAYER_ID (e VTURB_ACCOUNT_ID se a conta não for a do player atual).
-      Se o arquivo for um MP4 com URL pública, deixar VTURB_PLAYER_ID vazio e preencher VIDEO_URL.
-      O botão usa o tempo de reprodução (currentTime), não o relógio da página.
+      Player: TrackPlay, wrapper responsivo (não iframe).
+      Workspace f1f8798c-e121-4aad-8d75-75f8149d1e19
+      Vídeo 4874a733-13ae-40dc-bf5c-5bdfba81b556
+      O pitch deste vídeo não vem preenchido (pitch_time_options vazio).
+      O botão escuta trackplay:pitch-time-reached e, como garantia, o tempo
+      de reprodução do player (evento time / currentTime) a partir de 368s.
     */
-    var VTURB_ACCOUNT_ID = '801aeb6b-0bf0-495c-a884-05bd487b6c4e';
-    var VTURB_PLAYER_ID = '';
-    var VIDEO_URL = '';
     var PITCH_AT_SECONDS = 368;
     var PIXEL_ID = '1009416902064386';
     var STORAGE_KEY = 'mra-02-pitch';
@@ -224,12 +197,8 @@
     var PASS_THROUGH = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_placement', 'src', 'sck', 'fbclid'];
 
     var revealed = false;
+    var revealSource = '';
     var params = new URLSearchParams(window.location.search);
-    var debug = params.get('mra_debug') === '1';
-    var debugRaw = params.get('mra_t');
-    var debugTime = debug && debugRaw !== null && debugRaw !== '' && Number.isFinite(Number(debugRaw))
-      ? Number(debugRaw)
-      : null;
 
     function finite(value) {
       if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -249,51 +218,52 @@
       return url.toString();
     }
 
-    function playerTime(player) {
+    var trackplayPlayer = null;
+    var pendingTrackplay = [];
+
+    function playbackSeconds(player) {
       if (!player) return null;
-      var direct = finite(player.currentTime);
-      if (direct !== null) return direct;
-      var snake = finite(player.current_time);
-      if (snake !== null) return snake;
-      var nested = finite(player.video && player.video.currentTime);
-      if (nested !== null) return nested;
-      var inner = finite(player.player && player.player.currentTime);
-      if (inner !== null) return inner;
+      var video = player.videoElement;
+      var fromVideo = video ? finite(video.currentTime) : null;
+      if (fromVideo !== null) return fromVideo;
       if (typeof player.getCurrentTime === 'function') {
         try { return finite(player.getCurrentTime()); } catch (e) { return null; }
       }
       return null;
     }
 
-    function collectVideos(root, out) {
-      if (!root || !root.querySelectorAll) return out;
-      var videos = root.querySelectorAll('video');
-      for (var i = 0; i < videos.length; i += 1) out.push(videos[i]);
-      var nodes = root.querySelectorAll('*');
-      for (var j = 0; j < nodes.length; j += 1) {
-        if (nodes[j].shadowRoot) collectVideos(nodes[j].shadowRoot, out);
+    function eventSeconds(ev) {
+      if (!ev) return null;
+      var bag = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+      var payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : null;
+      var sources = [bag, payload, ev];
+      for (var i = 0; i < sources.length; i += 1) {
+        var item = sources[i];
+        if (!item) continue;
+        var current = finite(item.currentTime);
+        if (current !== null) return current;
+        var time = finite(item.time);
+        if (time !== null) return time;
+        var actual = finite(item.actual_time);
+        if (actual !== null) return actual;
       }
-      return out;
+      return null;
     }
 
-    function maxPlaybackTime() {
-      if (debugTime !== null) return debugTime;
-      var best = null;
-      var player = document.querySelector('vturb-smartplayer');
-      var fromPlayer = playerTime(player);
-      if (fromPlayer !== null) best = fromPlayer;
-      if (window.smartplayer && window.smartplayer.instances) {
-        for (var i = 0; i < window.smartplayer.instances.length; i += 1) {
-          var t = playerTime(window.smartplayer.instances[i]);
-          if (t !== null && (best === null || t > best)) best = t;
+    function trackplayEvent(name) {
+      try {
+        if (window.trackplay && typeof window.trackplay.track === 'function') {
+          window.trackplay.track(name, { pitch_s: PITCH_AT_SECONDS, page: 'mra/02' });
+          return;
         }
-      }
-      var videos = collectVideos(document, []);
-      for (var v = 0; v < videos.length; v += 1) {
-        var current = finite(videos[v].currentTime);
-        if (current !== null && (best === null || current > best)) best = current;
-      }
-      return best;
+      } catch (e) {}
+      pendingTrackplay.push(name);
+    }
+
+    function flushTrackplay() {
+      if (!window.trackplay || typeof window.trackplay.track !== 'function') return;
+      var queued = pendingTrackplay.splice(0, pendingTrackplay.length);
+      queued.forEach(function (name) { trackplayEvent(name); });
     }
 
     function track(name) {
@@ -306,6 +276,7 @@
         window.dataLayer = window.dataLayer || [];
         window.dataLayer.push({ event: name, pitch_s: PITCH_AT_SECONDS, page: 'mra/02' });
       } catch (e) {}
+      trackplayEvent(name);
     }
 
     function sessionAlreadySent() {
@@ -316,22 +287,21 @@
       try { window.sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
     }
 
-    function revealCta() {
+    function revealCta(source) {
       if (revealed) return;
       var wrapper = document.getElementById('cta-wrapper');
       if (!wrapper) return;
       revealed = true;
+      revealSource = source || 'time';
+      wrapper.dataset.reveal = revealSource;
       wrapper.classList.add('visible');
       wrapper.style.display = 'flex';
-      if (!debug) {
-        try { window.localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
-      }
+      try { window.localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
       if (!sessionAlreadySent()) {
         markSessionSent();
         track('cta_revealed');
       }
       var target = document.getElementById('cta-button') || wrapper;
-      if (debug) return;
       if (typeof target.scrollIntoView !== 'function') return;
       var rect = target.getBoundingClientRect();
       var vh = window.innerHeight || 0;
@@ -345,65 +315,42 @@
     }
 
     function restoreIfSeen() {
-      if (debug) return;
       try {
-        if (window.localStorage.getItem(STORAGE_KEY) === '1') revealCta();
+        if (window.localStorage.getItem(STORAGE_KEY) === '1') revealCta('storage');
       } catch (e) {}
     }
 
-    function bindVturb(player) {
-      if (!player || player.__mraBound) return;
-      player.__mraBound = true;
-      if (typeof player.displayHiddenElements === 'function') {
-        try { player.displayHiddenElements(PITCH_AT_SECONDS, ['#cta-wrapper'], { persist: true }); } catch (e) {}
-      }
-      if (typeof player.on === 'function') {
-        player.on('timeupdate', function () {
-          var t = playerTime(player);
-          if (t !== null && t >= PITCH_AT_SECONDS) revealCta();
-        });
-      }
+    function reached(seconds, source) {
+      var t = finite(seconds);
+      if (t !== null && t >= PITCH_AT_SECONDS) revealCta(source);
     }
 
-    function mountPlayer() {
-      var slot = document.getElementById('player-slot');
-      if (!slot) return;
-      if (VTURB_PLAYER_ID) {
-        var el = document.createElement('vturb-smartplayer');
-        el.id = 'vid-' + VTURB_PLAYER_ID;
-        el.style.display = 'block';
-        el.style.margin = '0 auto';
-        el.style.width = '100%';
-        el.style.maxWidth = '400px';
-        slot.appendChild(el);
-        var script = document.createElement('script');
-        script.src = 'https://scripts.converteai.net/' + VTURB_ACCOUNT_ID + '/players/' + VTURB_PLAYER_ID + '/v4/player.js';
-        script.async = true;
-        slot.appendChild(script);
-        return;
+    function onPlayerTime(ev) {
+      reached(eventSeconds(ev), 'time');
+    }
+
+    function bindVideo(player) {
+      var video = player && player.videoElement;
+      if (!video || video.__mraTime) return;
+      video.__mraTime = true;
+      video.addEventListener('timeupdate', function () {
+        reached(video.currentTime, 'time');
+      });
+    }
+
+    function bindTrackPlay(player) {
+      if (!player || player.__mraBound) return;
+      player.__mraBound = true;
+      trackplayPlayer = player;
+      if (typeof player.on === 'function') {
+        player.on('time', onPlayerTime);
+        player.on('time-update', onPlayerTime);
+        player.on('timeupdate', onPlayerTime);
+        player.on('metadata', function () { bindVideo(player); });
+        player.on('ready', function () { bindVideo(player); });
       }
-      var frame = document.createElement('div');
-      frame.className = 'player-frame';
-      if (VIDEO_URL) {
-        var video = document.createElement('video');
-        video.id = 'mra-video';
-        video.setAttribute('playsinline', '');
-        video.setAttribute('controls', '');
-        video.setAttribute('preload', 'metadata');
-        video.src = VIDEO_URL;
-        video.addEventListener('timeupdate', function () {
-          if (finite(video.currentTime) >= PITCH_AT_SECONDS) revealCta();
-        });
-        frame.appendChild(video);
-      } else {
-        frame.setAttribute('role', 'img');
-        frame.setAttribute('aria-label', 'Vídeo do Método Renda Anônima');
-        var wait = document.createElement('div');
-        wait.className = 'player-wait';
-        wait.innerHTML = '<i aria-hidden="true"></i>';
-        frame.appendChild(wait);
-      }
-      slot.appendChild(frame);
+      bindVideo(player);
+      reached(playbackSeconds(player), 'time');
     }
 
     var button = document.getElementById('cta-button');
@@ -415,18 +362,34 @@
       });
     }
 
-    mountPlayer();
     restoreIfSeen();
 
-    document.addEventListener('player:ready', function (event) {
+    document.addEventListener('TrackPlayReady', function (event) {
+      var player = event && event.detail && event.detail.player;
+      bindTrackPlay(player);
+      window.setTimeout(function () {
+        bindVideo(player);
+        flushTrackplay();
+        reached(playbackSeconds(player), 'time');
+      }, 0);
+    });
+
+    document.addEventListener('trackplay:pitch-time-reached', function (event) {
       var detail = (event && event.detail) || {};
-      bindVturb(detail.player || document.querySelector('vturb-smartplayer'));
+      var configured = finite(detail.time_seconds);
+      var actual = finite(detail.actual_time);
+      if (actual !== null && actual >= PITCH_AT_SECONDS) {
+        revealCta('pitch');
+        return;
+      }
+      if (configured !== null && configured >= PITCH_AT_SECONDS) revealCta('pitch');
     });
 
     window.setInterval(function () {
-      bindVturb(document.querySelector('vturb-smartplayer'));
-      var t = maxPlaybackTime();
-      if (t !== null && t >= PITCH_AT_SECONDS) revealCta();
+      flushTrackplay();
+      if (trackplayPlayer) bindVideo(trackplayPlayer);
+      var t = playbackSeconds(trackplayPlayer);
+      if (t !== null && t >= PITCH_AT_SECONDS) revealCta('time');
     }, 500);
   })();
   </script>
