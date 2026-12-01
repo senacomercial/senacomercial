@@ -125,9 +125,38 @@ function normPhone(raw) {
   return '';
 }
 
+function normLetters(raw) {
+  return String(raw || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 60);
+}
+
 function normFirstName(raw) {
   const first = String(raw || '').trim().toLowerCase().split(/\s+/)[0] || '';
-  return first.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 40);
+  return normLetters(first);
+}
+
+function normEmail(raw) {
+  const email = String(raw || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 80) return '';
+  return email;
+}
+
+function normState(raw) {
+  const uf = String(raw || '').trim().toLowerCase();
+  return /^(ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/.test(uf) ? uf : '';
+}
+
+function validCpfDigits(d) {
+  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+  let s = 0;
+  for (let i = 0; i < 9; i++) s += Number(d.charAt(i)) * (10 - i);
+  let r = (s * 10) % 11;
+  if (r === 10) r = 0;
+  if (r !== Number(d.charAt(9))) return false;
+  s = 0;
+  for (let i = 0; i < 10; i++) s += Number(d.charAt(i)) * (11 - i);
+  r = (s * 10) % 11;
+  if (r === 10) r = 0;
+  return r === Number(d.charAt(10));
 }
 
 function hashedUser(body) {
@@ -137,8 +166,14 @@ function hashedUser(body) {
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return out;
   const phone = normPhone(fields.ph);
   const name = normFirstName(fields.fn);
+  const last = normLetters(fields.ln);
+  const email = normEmail(fields.em);
+  const state = normState(fields.st);
   if (phone) out.ph = sha256(phone);
   if (name) out.fn = sha256(name);
+  if (last) out.ln = sha256(last);
+  if (email) out.em = sha256(email);
+  if (state) out.st = sha256(state);
   return out;
 }
 
@@ -172,13 +207,20 @@ function leadPayload(body) {
   if (!body || body.event_name !== 'Lead' || !body.lead || typeof body.lead !== 'object' || Array.isArray(body.lead)) return null;
   const phone = normPhone(body.lead.phone);
   if (!phone) return null;
-  return {
-    name: shortText(body.lead.name, 24).replace(/[<>]/g, ''),
+  const lead = {
+    name: shortText(body.lead.name, 80).replace(/[<>]/g, ''),
     phone: phone,
     answers: cleanAnswers(body.lead.answers),
     utm: cleanUtm(body.lead.utm),
     timestamp: new Date().toISOString()
   };
+  const email = normEmail(body.lead.email);
+  if (email) lead.email = email;
+  const cpf = String(body.lead.cpf || '').replace(/\D/g, '');
+  if (validCpfDigits(cpf)) lead.cpf = cpf;
+  const uf = normState(body.lead.uf);
+  if (uf) lead.uf = uf.toUpperCase();
+  return lead;
 }
 
 function webhookTarget() {
@@ -269,8 +311,7 @@ async function handler(req, res) {
   if (ip) userData.client_ip_address = ip;
   if (ua) userData.client_user_agent = ua;
   const hashed = hashedUser(body);
-  if (hashed.ph) userData.ph = hashed.ph;
-  if (hashed.fn) userData.fn = hashed.fn;
+  Object.keys(hashed).forEach(function (key) { userData[key] = hashed[key]; });
 
   const event = {
     event_name: body.event_name,
