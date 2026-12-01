@@ -346,19 +346,6 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     </div>
   </section>
 
-  <!-- CHECKOUT PLACEHOLDER -->
-  <section class="screen" data-id="checkout">
-    <span class="sim">PLACEHOLDER · NÃO É UM CHECKOUT</span>
-    <div class="ph">
-      <h2>Aqui entra o checkout da plataforma</h2>
-      <p class="lead">Kiwify, Kirvano ou Cakto (a definir). O botão "Quero meu plano" vai levar para o link abaixo, com os bumps marcados na própria plataforma.</p>
-      <code>{{CHECKOUT_PRINCIPAL_URL}}</code>
-      <p class="small" style="margin-top:12px" id="ck-resumo"></p>
-    </div>
-    <button class="cta" data-goto="upsell">Simular compra aprovada →</button>
-    <button class="ghost" data-goto="resultado">Voltar para a oferta</button>
-  </section>
-
   <!-- UPSELL -->
   <section class="screen" data-id="upsell">
     <span class="sim">SIMULAÇÃO · DEPOIS DA COMPRA</span>
@@ -563,10 +550,9 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   document.getElementById('buy').addEventListener('click', function(){
     var t = updTotal();
     track('InitiateCheckout', {value:t, currency:'BRL', num_items:1+(+document.getElementById('bump1').checked)+(+document.getElementById('bump2').checked)});
-    var b=[]; if(document.getElementById('bump1').checked) b.push('Versão Baixo Impacto'); if(document.getElementById('bump2').checked) b.push('Arrancada 5 Dias');
-    document.getElementById('ck-resumo').textContent = 'Resumo desta simulação: Retomada 14'+(b.length?' + '+b.join(' + '):'')+' · total '+brl(t)+'.';
-    // Quando houver checkout: window.location.href = '{{CHECKOUT_PRINCIPAL_URL}}';
-    show('checkout');
+    var dest = new URL('https://pay.kiwify.com.br/x7088pe');
+    new URLSearchParams(location.search).forEach(function(v, k){ dest.searchParams.set(k, v); });
+    window.location.href = dest.toString();
   });
   function saveName(skip){ var v=document.getElementById('nomeInput').value.trim().split(/\s+/)[0]||''; A.nome = skip? '' : v.replace(/[<>&"]/g,'').slice(0,24); show('montando'); }
   document.getElementById('nomeBtn').addEventListener('click', function(){ saveName(false); });
