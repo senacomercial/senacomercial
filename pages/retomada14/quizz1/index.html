@@ -5,13 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Retomada 14 · Descubra seu ponto de partida</title>
 <meta name="robots" content="noindex">
-<!--
-  PIXEL META (DESLIGADO). Para ligar: troque {{PIXEL_META_ID}} e descomente o bloco abaixo.
-  <script>
-  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-  fbq('init','{{PIXEL_META_ID}}'); fbq('track','PageView');
-  </script>
--->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','2339481670178682');
+</script>
 <style>
 @font-face{font-family:'Lora';src:url('/pages/retomada14/quizz1/fontes/Lora.ttf') format('truetype');font-weight:400 700;font-display:swap}
 :root{--bg:#0E2A2B;--bg2:#143C3D;--deep:#0A2021;--coral:#FF6B3D;--coral2:#E4552B;--cream:#F6EFE3;--sand:#EADFCB;--mute:#8FA9A6;--ink:#0E2A2B}
@@ -411,14 +408,45 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
 
 <script>
 (function(){
-  // Ganchos de pixel: todos passam por track(). Com o pixel desligado, só registra no console.
+  function uuid(){
+    if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    var b = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+    else for (var i = 0; i < 16; i++) b[i] = Math.random() * 256 | 0;
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    var h = [];
+    for (var j = 0; j < 16; j++) h.push((b[j] + 256).toString(16).slice(1));
+    return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-' + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-' + h.slice(10).join('');
+  }
+
+  // Pixel no navegador e o mesmo event_id na Conversions API.
   function track(ev, data, custom){
-    // if (window.fbq) { custom ? fbq('trackCustom', ev, data||{}) : fbq('track', ev, data||{}); }
-    if (window.console) console.log('[pixel desligado]', ev, data||{});
+    try {
+      var payload = data || {};
+      var eventId = uuid();
+      if (window.fbq) {
+        if (custom) window.fbq('trackCustom', ev, payload, {eventID: eventId});
+        else window.fbq('track', ev, payload, {eventID: eventId});
+      }
+      var body = JSON.stringify({
+        event_name: ev,
+        event_id: eventId,
+        event_source_url: location.href,
+        custom_data: payload
+      });
+      var url = '/api/meta-capi';
+      if (navigator.sendBeacon) {
+        var blob = new Blob([body], {type: 'application/json'});
+        if (navigator.sendBeacon(url, blob)) return;
+      }
+      fetch(url, {method:'POST', body:body, headers:{'Content-Type':'application/json'}, keepalive:true, credentials:'same-origin'}).catch(function(){});
+    } catch (e) {}
   }
 
   var A = {};            // respostas, só no navegador
   var hist = [];         // pilha para o botão voltar
+  var viewSent = false, leadSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
   var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','montando','resultado'];
@@ -437,7 +465,6 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : '';
     document.getElementById('back').classList.toggle('on', inQuiz && hist.length>0 && id!=='montando');
     window.scrollTo(0,0);
-    if(q) track('QuizTela', {tela:q}, true);
     personalize(id);
     if(id==='montando') runLoader();
     if(id==='resultado') buildResult();
@@ -514,8 +541,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     document.getElementById('b2').classList.toggle('rec', r2);
     document.getElementById('b2rec').textContent = r2 ? 'Recomendado para você' : '';
     updTotal();
-    track('Lead', {content_name:'Retomada 14 quiz'});
-    track('QuizCompleto', {degrau:degrau}, true);
+    if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}); }
   }
 
   function updTotal(){
@@ -527,7 +553,11 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
 
   document.addEventListener('click', function(e){
     var o = e.target.closest('.opt');
-    if(o){ A[o.dataset.k]=o.dataset.v; o.blur(); setTimeout(next, 120); return; }
+    if(o){
+      A[o.dataset.k]=o.dataset.v;
+      if(!viewSent && cur==='barreira'){ viewSent = true; track('ViewContent', {content_name:'Retomada 14'}); }
+      o.blur(); setTimeout(next, 120); return;
+    }
     if(e.target.closest('[data-next]')){ next(); return; }
     var g = e.target.closest('[data-goto]');
     if(g){
@@ -548,11 +578,12 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   document.getElementById('bump1').addEventListener('change', updTotal);
   document.getElementById('bump2').addEventListener('change', updTotal);
   document.getElementById('buy').addEventListener('click', function(){
-    var t = updTotal();
-    track('InitiateCheckout', {value:t, currency:'BRL', num_items:1+(+document.getElementById('bump1').checked)+(+document.getElementById('bump2').checked)});
+    var t = Math.round(updTotal() * 100) / 100;
+    track('ClickCheckout', {value:t, currency:'BRL'}, true);
     var dest = new URL('https://pay.kiwify.com.br/x7088pe');
     new URLSearchParams(location.search).forEach(function(v, k){ dest.searchParams.set(k, v); });
-    window.location.href = dest.toString();
+    var href = dest.toString();
+    setTimeout(function(){ window.location.href = href; }, 300);
   });
   function saveName(skip){ var v=document.getElementById('nomeInput').value.trim().split(/\s+/)[0]||''; A.nome = skip? '' : v.replace(/[<>&"]/g,'').slice(0,24); show('montando'); }
   document.getElementById('nomeBtn').addEventListener('click', function(){ saveName(false); });
@@ -561,7 +592,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ show(hist.pop(), false); } });
 
   show('capa', false);
-  track('ViewContent', {content_name:'Retomada 14 quiz capa'});
+  track('PageView');
 })();
 </script>
 </body>
