@@ -1,6 +1,9 @@
 // Receives quiz events and forwards them to the Meta Conversions API.
 // The access token stays in META_CAPI_TOKEN. If that env var is unset, this
-// responds 204 and does not call Meta.
+// responds 204 and does not call Meta. Lead posts go to LEADS_WEBHOOK_URL
+// when that env var is set. Nothing here is written to the logs.
+
+const crypto = require('crypto');
 
 const PIXEL_ID = '2339481670178682';
 const GRAPH_URL = 'https://graph.facebook.com/v21.0/' + PIXEL_ID + '/events';
@@ -111,23 +114,126 @@ function send(res, status) {
   res.status(status).end();
 }
 
+function sha256(value) {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function normPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if ((digits.length === 12 || digits.length === 13) && digits.indexOf('55') === 0) return digits;
+  if (digits.length === 10 || digits.length === 11) return '55' + digits;
+  return '';
+}
+
+function normFirstName(raw) {
+  const first = String(raw || '').trim().toLowerCase().split(/\s+/)[0] || '';
+  return first.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 40);
+}
+
+function hashedUser(body) {
+  const out = {};
+  if (!body || (body.event_name !== 'Lead' && body.event_name !== 'ClickCheckout')) return out;
+  const fields = body.user_fields;
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return out;
+  const phone = normPhone(fields.ph);
+  const name = normFirstName(fields.fn);
+  if (phone) out.ph = sha256(phone);
+  if (name) out.fn = sha256(name);
+  return out;
+}
+
+function shortText(value, max) {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, max);
+}
+
+function cleanAnswers(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  ['barreira', 'idade', 'tempo', 'nivel', 'artic', 'local', 'objetivo'].forEach(function (key) {
+    const value = shortText(input[key], 40);
+    if (value) out[key] = value;
+  });
+  return out;
+}
+
+function cleanUtm(input) {
+  const out = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  Object.keys(input).forEach(function (key) {
+    if (!/^utm_[a-z0-9_]{1,24}$/.test(key) && key !== 'fbclid') return;
+    const value = shortText(input[key], 120);
+    if (value) out[key] = value;
+  });
+  return out;
+}
+
+function leadPayload(body) {
+  if (!body || body.event_name !== 'Lead' || !body.lead || typeof body.lead !== 'object' || Array.isArray(body.lead)) return null;
+  const phone = normPhone(body.lead.phone);
+  if (!phone) return null;
+  return {
+    name: shortText(body.lead.name, 24).replace(/[<>]/g, ''),
+    phone: phone,
+    answers: cleanAnswers(body.lead.answers),
+    utm: cleanUtm(body.lead.utm),
+    timestamp: new Date().toISOString()
+  };
+}
+
+function webhookTarget() {
+  const raw = typeof process.env.LEADS_WEBHOOK_URL === 'string' ? process.env.LEADS_WEBHOOK_URL.trim() : '';
+  if (!raw) return '';
+  let url;
+  try {
+    url = new URL(raw);
+  } catch (e) {
+    return '';
+  }
+  if (url.protocol !== 'https:') return '';
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.local') || host === '0.0.0.0' || host === '::1') return '';
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(host)) return '';
+  return url.toString();
+}
+
+async function postWebhook(payload) {
+  const target = webhookTarget();
+  if (!target || !payload) return;
+  try {
+    await fetch(target, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(4000)
+    });
+  } catch (e) {}
+}
+
 async function handler(req, res) {
   const token = typeof process.env.META_CAPI_TOKEN === 'string' ? process.env.META_CAPI_TOKEN.trim() : '';
-  if (!token) {
+  const webhook = webhookTarget();
+  if (!token && !webhook) {
     send(res, 204);
     return;
   }
 
   if (req.method !== 'POST') {
-    send(res, 405);
+    send(res, token ? 405 : 204);
     return;
   }
   if (!sameOrigin(req)) {
-    send(res, 403);
+    send(res, token ? 403 : 204);
     return;
   }
 
   const body = readJson(req);
+  if (webhook) await postWebhook(leadPayload(body));
+  if (!token) {
+    send(res, 204);
+    return;
+  }
   if (!body || !ALLOWED[body.event_name]) {
     send(res, 400);
     return;
@@ -162,6 +268,9 @@ async function handler(req, res) {
   if (fbc) userData.fbc = fbc;
   if (ip) userData.client_ip_address = ip;
   if (ua) userData.client_user_agent = ua;
+  const hashed = hashedUser(body);
+  if (hashed.ph) userData.ph = hashed.ph;
+  if (hashed.fn) userData.fn = hashed.fn;
 
   const event = {
     event_name: body.event_name,

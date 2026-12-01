@@ -65,6 +65,7 @@ p{font-size:17px}
 .day span{font-size:13px;color:#C9D6D4}
 .field{width:100%;font-family:inherit;font-size:19px;padding:16px;border-radius:14px;border:2px solid #2B5553;background:var(--deep);color:var(--cream);margin-top:16px}
 .field:focus{outline:none;border-color:var(--coral)}
+.err{color:#FFB39A;font-size:14px;margin-top:8px}
 .loader{margin:26px 0 12px}
 .loader .bar{height:14px;background:var(--deep);border-radius:99px;overflow:hidden}
 .loader .bar i{display:block;height:100%;width:0;background:var(--coral)}
@@ -150,7 +151,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
       <li>o ajuste certo para o seu tempo e o seu corpo</li>
     </ul>
     <button class="cta" data-next>Começar o quiz</button>
-    <p class="small" style="text-align:center;margin-top:12px">Leva cerca de 1 minuto. Sem cadastro.</p>
+    <p class="small" style="text-align:center;margin-top:12px">Leva cerca de 1 minuto.</p>
   </section>
 
   <!-- 1 · BARREIRA -->
@@ -267,8 +268,18 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     <h2>Seu plano está quase pronto. Como você quer ser chamada ou chamado?</h2>
     <p class="small">Só o primeiro nome. Fica apenas no seu navegador.</p>
     <input class="field" id="nomeInput" type="text" maxlength="24" autocomplete="given-name" placeholder="Seu primeiro nome">
-    <button class="cta" id="nomeBtn">Montar meu plano</button>
+    <button class="cta" id="nomeBtn">Continuar</button>
     <button class="ghost" id="nomeSkip">Prefiro não dizer</button>
+  </section>
+
+  <!-- WHATSAPP -->
+  <section class="screen" data-id="telefone">
+    <h2>Qual é o seu WhatsApp?</h2>
+    <p class="small">Pra te mandar o lembrete do treino do dia.</p>
+    <input class="field" id="telInput" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="(11) 99999-9999" aria-describedby="telErr">
+    <p class="err" id="telErr" hidden>Digite um DDD e um número válido.</p>
+    <button class="cta" id="telBtn" type="button">Continuar</button>
+    <p class="small" style="margin-top:14px">Ao continuar você aceita receber mensagens sobre o seu plano. Pode sair quando quiser.</p>
   </section>
 
   <!-- MONTANDO -->
@@ -421,7 +432,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   }
 
   // Pixel no navegador e o mesmo event_id na Conversions API.
-  function track(ev, data, custom){
+  function track(ev, data, custom, extra){
     try {
       var payload = data || {};
       var eventId = uuid();
@@ -429,12 +440,15 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
         if (custom) window.fbq('trackCustom', ev, payload, {eventID: eventId});
         else window.fbq('track', ev, payload, {eventID: eventId});
       }
-      var body = JSON.stringify({
+      var packed = {
         event_name: ev,
         event_id: eventId,
         event_source_url: location.href,
         custom_data: payload
-      });
+      };
+      if (extra && extra.user) packed.user_fields = extra.user;
+      if (extra && extra.lead) packed.lead = extra.lead;
+      var body = JSON.stringify(packed);
       var url = '/api/meta-capi';
       if (navigator.sendBeacon) {
         var blob = new Blob([body], {type: 'application/json'});
@@ -449,7 +463,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   var viewSent = false, leadSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
-  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','montando','resultado'];
+  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
   function show(id, push){
@@ -457,12 +471,12 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     Object.keys(screens).forEach(function(k){ screens[k].classList.toggle('on', k===id); });
     cur = id;
     var s = screens[id], q = s.dataset.q ? +s.dataset.q : null;
-    var pre = {capa:0,ponte:3,aviso:5,montando:8,menor:2};
+    var pre = {capa:0,ponte:3,aviso:5,montando:8,telefone:8,menor:2};
     var done = q!==null ? q-1 : (pre[id]!==undefined ? pre[id] : TOTALQ);
     var inQuiz = order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='aviso';
     document.getElementById('progWrap').style.visibility = (id==='capa'||!inQuiz) ? 'hidden':'visible';
     document.getElementById('prog').style.width = Math.max(4, Math.round(done/TOTALQ*100))+'%';
-    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : '';
+    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : '');
     document.getElementById('back').classList.toggle('on', inQuiz && hist.length>0 && id!=='montando');
     window.scrollTo(0,0);
     personalize(id);
@@ -541,7 +555,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     document.getElementById('b2').classList.toggle('rec', r2);
     document.getElementById('b2rec').textContent = r2 ? 'Recomendado para você' : '';
     updTotal();
-    if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}); }
+    if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}, false, {user:userFields(), lead:leadPayload()}); }
   }
 
   function updTotal(){
@@ -562,7 +576,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     var g = e.target.closest('[data-goto]');
     if(g){
       if(g.dataset.acc) A.extra = g.dataset.acc;
-      if(g.dataset.goto==='capa'){ A={}; hist=[]; document.getElementById('nomeInput').value=''; ['bump1','bump2'].forEach(function(i){document.getElementById(i).checked=false;}); }
+      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; ['bump1','bump2'].forEach(function(i){document.getElementById(i).checked=false;}); }
       if(g.dataset.goto==='obrigado'){
         var itens=['Retomada 14'];
         if(document.getElementById('bump1').checked) itens.push('Versão Baixo Impacto');
@@ -579,16 +593,64 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   document.getElementById('bump2').addEventListener('change', updTotal);
   document.getElementById('buy').addEventListener('click', function(){
     var t = Math.round(updTotal() * 100) / 100;
-    track('ClickCheckout', {value:t, currency:'BRL'}, true);
+    track('ClickCheckout', {value:t, currency:'BRL'}, true, {user:userFields()});
     var dest = new URL('https://pay.kiwify.com.br/x7088pe');
     new URLSearchParams(location.search).forEach(function(v, k){ dest.searchParams.set(k, v); });
+    if(A.nome) dest.searchParams.set('name', A.nome);
+    if(A.phone) dest.searchParams.set('phone', A.phone);
     var href = dest.toString();
     setTimeout(function(){ window.location.href = href; }, 300);
   });
-  function saveName(skip){ var v=document.getElementById('nomeInput').value.trim().split(/\s+/)[0]||''; A.nome = skip? '' : v.replace(/[<>&"]/g,'').slice(0,24); show('montando'); }
+  function saveName(skip){ var v=document.getElementById('nomeInput').value.trim().split(/\s+/)[0]||''; A.nome = skip? '' : v.replace(/[<>&"]/g,'').slice(0,24); show('telefone'); }
+  function maskPhone(v){
+    var d = v.replace(/\D/g,'').slice(0,11);
+    if(!d) return '';
+    if(d.length < 3) return '('+d;
+    var rest = d.slice(2);
+    if(rest.length <= 4) return '('+d.slice(0,2)+') '+rest;
+    if(d.length < 11) return '('+d.slice(0,2)+') '+rest.slice(0,4)+'-'+rest.slice(4);
+    return '('+d.slice(0,2)+') '+rest.slice(0,5)+'-'+rest.slice(5);
+  }
+  function validPhone(d){
+    if(d.length !== 10 && d.length !== 11) return false;
+    var ddd = +d.slice(0,2);
+    if(ddd < 11 || ddd > 99) return false;
+    if(/^(\d)\1+$/.test(d)) return false;
+    if(d.length === 11 && d.charAt(2) !== '9') return false;
+    return true;
+  }
+  function userFields(){
+    var o = {};
+    if(A.nome) o.fn = A.nome;
+    if(A.phone) o.ph = A.phone;
+    return o;
+  }
+  function leadPayload(){
+    var utm = {};
+    new URLSearchParams(location.search).forEach(function(v, k){
+      if(/^utm_/.test(k) || k === 'fbclid') utm[k] = String(v).slice(0,120);
+    });
+    return {
+      name: A.nome || '',
+      phone: A.phone || '',
+      answers: {barreira:A.barreira||'', idade:A.idade||'', tempo:A.tempo||'', nivel:A.nivel||'', artic:A.artic||'', local:A.local||'', objetivo:A.objetivo||''},
+      utm: utm
+    };
+  }
+  function savePhone(){
+    var d = document.getElementById('telInput').value.replace(/\D/g,'');
+    var err = document.getElementById('telErr');
+    if(!validPhone(d)){ err.hidden = false; return; }
+    err.hidden = true;
+    A.phone = d;
+    show('montando');
+  }
   document.getElementById('nomeBtn').addEventListener('click', function(){ saveName(false); });
   document.getElementById('nomeSkip').addEventListener('click', function(){ saveName(true); });
   document.getElementById('nomeInput').addEventListener('keydown', function(e){ if(e.key==='Enter') saveName(false); });
+  document.getElementById('telInput').addEventListener('input', function(){ this.value = maskPhone(this.value); document.getElementById('telErr').hidden = true; });
+  document.getElementById('telBtn').addEventListener('click', savePhone);
+  document.getElementById('telInput').addEventListener('keydown', function(e){ if(e.key==='Enter') savePhone(); });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ show(hist.pop(), false); } });
 
   show('capa', false);
