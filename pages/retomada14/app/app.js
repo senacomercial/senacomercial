@@ -595,7 +595,7 @@
       '<h2>Antes de treinar, converse com um médico se houver</h2><ul class="list">' + seg.procure_orientacao.map(function (item) { return '<li>' + esc(item) + '</li>'; }).join('') + '</ul>' +
       '<p>' + esc(seg.dor_muscular) + '</p>' +
       '<p>' + esc(seg.esforco) + '</p>' +
-      '<p>Dúvidas: responda o e-mail da compra.</p>' +
+      '<p>Dúvidas ou suporte: <a href="mailto:' + esc(data.comum.suporte_email || '') + '">' + esc(data.comum.suporte_email || '') + '</a></p>' +
       '<label class="check"><input type="checkbox" id="voz"' + (state.profile.voz ? ' checked' : '') + '> Falar o nome do exercício</label>' +
       '<button class="ghost" id="voltar-hoje" type="button">Voltar para hoje</button>' +
       '<footer class="note">' + esc(seg.rodape) + '</footer>';

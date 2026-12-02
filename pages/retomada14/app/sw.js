@@ -1,4 +1,4 @@
-const CACHE = 'r14-app-v1';
+const CACHE = 'r14-app-v2';
 const SHELL = [
   '/pages/retomada14/app',
   '/pages/retomada14/app/',
