@@ -349,6 +349,7 @@ footer a{color:var(--rose)}
       <p class="small" style="margin-top:8px">Imagem ilustrativa do app.</p>
       <div class="price"><b>R$ 29,90</b><span>pagamento único</span></div>
       <p style="margin-top:6px;font-weight:700">Sem assinatura. Sem renovação automática. Sem cobrança surpresa.</p>
+      <p class="small" id="avisoSaude" hidden>Como você marcou gravidez, tratamento ou lesão, fale com seu médico antes de começar. Seu plano vem na versão sem pulos.</p>
       <button class="cta" id="buy">Quero meu plano</button>
 
       <div class="guar">
@@ -561,6 +562,8 @@ footer a{color:var(--rose)}
       '<b>Dia 3 · 12 min.</b> '+d3extra+((A.tempo==='5'||A.tempo==='varia')?' Dia cheio? Faça o Plano B de 5 minutos.':'')
     ];
     document.getElementById('r-plan').innerHTML = plan.map(function(p){return '<div>'+p+'</div>';}).join('');
+    var avisoSaude = document.getElementById('avisoSaude');
+    if(avisoSaude) avisoSaude.hidden = A.artic !== 'saude';
     if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}, false, {user:userFields(), lead:leadPayload()}); }
   }
 
