@@ -413,7 +413,7 @@
     var nextName = next ? exercise(next.ex).nome : 'fim do treino';
     app().innerHTML =
       '<p class="muted">' + esc(step.block) + (step.rounds ? ' · rodada ' + step.round + '/' + step.rounds : '') + '</p>' +
-      (step.kind === 'work' ? figura(step.ex) : '') +
+      (step.kind === 'work' ? '<div class="timer-fig">' + figura(step.ex) + '</div>' : '') +
       '<h1 id="ex-nome">' + esc(step.kind === 'rest' ? 'Pausa' : ex.nome) + '</h1>' +
       (step.kind === 'rest' ? '<p>Próximo: ' + esc(nextName) + '</p>' : '') +
       '<div class="timer" id="tempo" aria-live="polite">0:00</div>' +
@@ -537,7 +537,7 @@
     app().innerHTML = banner() + '<h1>Biblioteca</h1>' +
       '<select class="field" id="grupo">' + options + '</select>' +
       '<label class="check"><input type="checkbox" id="sem-pulo"' + (onlyNoJump ? ' checked' : '') + '> Sem pulo</label>' +
-      cards + sheet;
+      '<div class="lib-grid">' + cards + '</div>' + sheet;
     $('grupo').onchange = function () { libraryFilter = $('grupo').value; openExercise = ''; renderBiblioteca(); };
     $('sem-pulo').onchange = function () { onlyNoJump = $('sem-pulo').checked; renderBiblioteca(); };
     Array.prototype.forEach.call(app().querySelectorAll('[data-ex]'), function (btn) {
