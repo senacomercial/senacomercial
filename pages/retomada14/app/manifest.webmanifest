@@ -1,0 +1,14 @@
+{
+  "name": "Retomada 14",
+  "short_name": "Retomada 14",
+  "start_url": "/pages/retomada14/app",
+  "scope": "/pages/retomada14/app",
+  "display": "standalone",
+  "background_color": "#0E2A2B",
+  "theme_color": "#0E2A2B",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/pages/retomada14/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/pages/retomada14/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

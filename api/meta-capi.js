@@ -220,6 +220,14 @@ function leadPayload(body) {
   if (validCpfDigits(cpf)) lead.cpf = cpf;
   const uf = normState(body.lead.uf);
   if (uf) lead.uf = uf.toUpperCase();
+  if (body.lead.quiz && typeof body.lead.quiz === 'object' && !Array.isArray(body.lead.quiz)) {
+    const quiz = {};
+    ['nivel', 'artic', 'local', 'tempo', 'barreira', 'objetivo'].forEach(function (key) {
+      const value = shortText(body.lead.quiz[key], 40);
+      if (value) quiz[key] = value;
+    });
+    if (Object.keys(quiz).length) lead.quiz = quiz;
+  }
   return lead;
 }
 
