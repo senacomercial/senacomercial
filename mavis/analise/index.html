@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F0F0F">
+<title>Mais lead não vai resolver o problema da sua imobiliária</title>
+<meta name="description" content="Assista ao vídeo e peça a análise da sua imobiliária.">
+
+<!-- Performance TrackPlay (snippet oficial da aba Incorporar) -->
+<link rel="preconnect" href="https://e.trackplay.io" crossorigin>
+<link rel="preconnect" href="https://secure.trackplay.io" crossorigin>
+<link rel="dns-prefetch" href="https://e.trackplay.io">
+<link rel="dns-prefetch" href="https://secure.trackplay.io">
+<link rel="preload" href="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6.js" as="script">
+<link rel="preload" href="https://scripts.trackplay.io/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6/portrait.jpg" as="image">
+
+<!-- [PENDENTE · equipe TrackPlay/Lucas] Colar AQUI o script que trava a qualidade em 720p ou mais (doc, seção 5). -->
+
+<script>
+/* =====================================================================
+   CONFIGURAÇÃO DA PÁGINA · único lugar para preencher antes de publicar
+   ===================================================================== */
+window.MAVIS_CONFIG = {
+  /* [PENDENTE · SENA] Link da agenda de agendamentos do Google Calendar (https://calendar.app.google/...).
+     Preenchido: depois do envio do questionário com sucesso, a pessoa é levada a essa agenda.
+     Vazio: aparece só a tela de confirmação. */
+  BOOKING_URL: "",
+  /* [PENDENTE · SENA] Endereço do webhook do CRM (POST). Vazio = nada é enviado e o fluxo segue normalmente. */
+  WEBHOOK_URL: "",
+  /* Função no servidor que manda os eventos à Conversions API (o token fica só no ambiente do servidor). Vazio = desligado. */
+  CAPI_URL: "/api/mavis-capi",
+  /* Pixel da Meta da conta de anúncios. A CAPI (mesmo event_id) fica só no servidor — nunca coloque o token aqui. */
+  PIXEL_ID: "2541367806390138",
+  /* O botão só aparece quando o TrackPlay dispara o sinal de pitch.
+     Sinal principal: player.on('pitch') depois de TrackPlayReady (item 5 do doc).
+     Reforço: evento de página trackplay:pitch-time-reached. Sem timer.
+     A equipe do Lucas precisa preencher o «Pitch time» no player:
+     Video → Customize → aba Timed Events, campo Pitch time no topo. */
+};
+</script>
+
+<!-- Pixel da Meta: dispara no navegador com eventID (para deduplicar com a CAPI, quando houver backend). -->
+<script>
+window.__mavisEventos = window.__mavisEventos || {};
+window.__mavisNovoEventId = function(nome){
+  var id;
+  try{
+    id = (nome || "evt") + ":" + (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2)));
+  }catch(e){
+    id = (nome || "evt") + ":" + Date.now() + "-" + Math.random().toString(16).slice(2);
+  }
+  window.__mavisEventos[nome] = id;
+  return id;
+};
+/* Conversions API: mesmo event_id do pixel (a Meta deduplica). Nunca trava o fluxo; sem token no servidor ela responde 204 e não faz nada. */
+window.__mavisCapi = function(nome, eventId, dados){
+  try{
+    var url = ((window.MAVIS_CONFIG || {}).CAPI_URL || "").trim();
+    if(!url || !eventId) return;
+    var corpo = { event_name: nome, event_id: eventId, event_source_url: location.href };
+    if(dados && dados.content_name) corpo.custom_data = { content_name: String(dados.content_name).slice(0,120) };
+    if(nome === "Lead" && window.__mavisUsuario) corpo.user_fields = window.__mavisUsuario;
+    fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(corpo), keepalive:true, credentials:"same-origin" }).catch(function(){});
+  }catch(e){}
+};
+window.__mavisPixel = function(tipo, nome, dados, eventId){
+  try{
+    if(typeof window.fbq !== "function") return eventId || "";
+    window.__mavisEventosEnviados = window.__mavisEventosEnviados || {};
+    if(window.__mavisEventosEnviados[nome]) return window.__mavisEventos[nome] || eventId || "";
+    eventId = eventId || window.__mavisEventos[nome] || window.__mavisNovoEventId(nome);
+    window.__mavisEventos[nome] = eventId;
+    window.fbq(tipo, nome, dados || {}, {eventID: eventId});
+    window.__mavisEventosEnviados[nome] = true;
+    window.__mavisCapi(nome, eventId, dados);
+    return eventId;
+  }catch(e){ return eventId || ""; }
+};
+(function(){
+  var id = (window.MAVIS_CONFIG.PIXEL_ID || "").trim();
+  if(!/^\d{6,20}$/.test(id)) return;
+  /* Em localhost o teste injeta um fbq falso; não baixamos o script oficial. */
+  var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if(!local){
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+    document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  }else if(typeof window.fbq !== "function"){
+    window.fbq = function(){ (window.__fbq = window.__fbq || []).push(Array.from(arguments)); };
+  }
+  fbq('init', id);
+  window.__mavisPixel("track", "PageView");
+})();
+</script>
+
+<style>
+:root{
+  --preto:#0F0F0F;
+  --dourado:#C9A84C;
+  --dourado-escuro:#A68A3E;
+  --texto:#F4F1E8;
+  --texto-suave:#BDB8A8;
+  --campo:#181818;
+  --borda:rgba(201,168,76,.32);
+  color-scheme:dark;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--preto);
+  color:var(--texto);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:18px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+main{width:100%;max-width:560px;margin:0 auto;padding:28px 16px 120px}
+h1{
+  font-size:clamp(1.65rem,7vw,2.35rem);
+  line-height:1.18;
+  font-weight:800;
+  letter-spacing:-.015em;
+  text-align:center;
+  text-wrap:balance;
+  margin:0 4px 22px;
+}
+h1 em{font-style:normal;color:var(--dourado)}
+
+/* Vídeo vertical: largura total no celular, ~420 px no computador */
+.video-wrap{width:100%;max-width:420px;margin:0 auto}
+.video-wrap > .tp-d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6{border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--borda),0 18px 50px rgba(0,0,0,.55)}
+/* Computador: até 420 px, sem passar da altura da tela (o botão entra sem tirar o vídeo de vista) */
+@media (min-width:768px){
+  main{padding-top:32px}
+  .video-wrap,.acao{max-width:min(420px, calc((100vh - 120px) * 0.5625))}
+}
+@media (max-width:480px){
+  main{padding-left:0;padding-right:0}
+  h1{margin-left:16px;margin-right:16px}
+  .video-wrap > .tp-d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6{border-radius:0;box-shadow:none}
+  .acao,.quiz{padding-left:16px;padding-right:16px}
+}
+
+/* Botão: começa escondido (inline display:none); só o sinal de pitch o mostra */
+.acao{max-width:420px;margin:18px auto 0}
+#botao-questionario{
+  width:100%;
+  padding:19px 20px;
+  font:inherit;
+  font-size:1.08rem;
+  font-weight:800;
+  line-height:1.25;
+  color:#0F0F0F;
+  background:linear-gradient(180deg,var(--dourado),var(--dourado-escuro));
+  border:0;
+  border-radius:12px;
+  cursor:pointer;
+  box-shadow:0 8px 28px rgba(201,168,76,.28);
+  -webkit-tap-highlight-color:transparent;
+}
+#botao-questionario.surgiu{animation:surge .5s ease both}
+#botao-questionario:active{transform:translateY(1px)}
+#botao-questionario:focus-visible{outline:3px solid var(--texto);outline-offset:3px}
+@keyframes surge{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* Questionário */
+.quiz{display:none;max-width:420px;margin:44px auto 0;scroll-margin-top:16px}
+.quiz.aberto{display:block}
+.progresso{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-size:.85rem;color:var(--texto-suave)}
+.barra{flex:1;height:4px;background:#262626;border-radius:4px;overflow:hidden}
+.barra i{display:block;height:100%;width:12.5%;background:var(--dourado);transition:width .3s ease}
+.tela{display:none}
+.tela.ativa{display:block;animation:entra .25s ease both}
+@keyframes entra{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+.tela h2{font-size:1.3rem;line-height:1.3;font-weight:800;margin-bottom:18px}
+.campo{margin-bottom:14px}
+.campo label{display:block;font-size:.95rem;color:var(--texto-suave);margin-bottom:6px}
+.campo input{
+  width:100%;
+  padding:16px;
+  font:inherit;
+  font-size:1.05rem; /* >=16px evita zoom no iPhone */
+  color:var(--texto);
+  background:var(--campo);
+  border:1px solid var(--borda);
+  border-radius:10px;
+  scroll-margin:120px 0;
+}
+.campo input:focus{outline:2px solid var(--dourado);outline-offset:1px;border-color:transparent}
+.campo input[aria-invalid="true"]{border-color:#D98C8C}
+.dica{font-size:.82rem;color:var(--texto-suave);margin-top:6px}
+.opcoes{display:flex;flex-direction:column;gap:10px}
+.opcao{
+  display:block;
+  width:100%;
+  min-height:58px;
+  padding:16px 18px;
+  font:inherit;
+  font-size:1.05rem;
+  text-align:left;
+  color:var(--texto);
+  background:var(--campo);
+  border:1px solid var(--borda);
+  border-radius:12px;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+@media (hover:hover){.opcao:hover{border-color:var(--dourado)}}
+.opcao[aria-pressed="true"]{border-color:var(--dourado);background:rgba(201,168,76,.14);box-shadow:inset 0 0 0 1px var(--dourado)}
+.opcao:focus-visible{outline:3px solid var(--dourado);outline-offset:2px}
+.continuar{
+  margin-top:18px;
+  width:100%;
+  padding:17px;
+  font:inherit;
+  font-size:1.05rem;
+  font-weight:800;
+  color:#0F0F0F;
+  background:linear-gradient(180deg,var(--dourado),var(--dourado-escuro));
+  border:0;
+  border-radius:12px;
+  cursor:pointer;
+}
+.continuar[disabled]{opacity:.55;cursor:wait}
+.continuar:focus-visible{outline:3px solid var(--texto);outline-offset:2px}
+.voltar{display:inline-block;margin-top:14px;padding:6px 2px;font:inherit;font-size:.9rem;color:var(--texto-suave);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.erro{display:none;color:#E8B4B4;font-size:.92rem;margin-top:10px}
+.erro.visivel{display:block}
+.fim{text-align:center;padding:12px 0}
+.fim .selo{width:56px;height:56px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(201,168,76,.14);color:var(--dourado);font-size:1.6rem;box-shadow:inset 0 0 0 1px var(--dourado)}
+.fim p{font-size:1.15rem;line-height:1.55}
+.btn-agenda{display:block;margin-top:18px;padding:17px 20px;font-weight:800;font-size:1.05rem;color:#0F0F0F;text-decoration:none;background:linear-gradient(180deg,var(--dourado),var(--dourado-escuro));border-radius:12px;box-shadow:0 8px 28px rgba(201,168,76,.28)}
+.privacidade{font-size:.8rem;color:var(--texto-suave);margin-top:12px}
+footer{margin-top:64px;text-align:center;font-size:.78rem;color:#6f6b60}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mais lead não vai resolver o problema da <em>sua imobiliária</em>.</h1>
+
+  <!-- Vídeo TrackPlay: incorporação por script (sem iframe), vertical 9:16 -->
+  <div class="video-wrap">
+    <div class="tp-d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6 d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6" style="position:relative;width:100%;aspect-ratio:1080 / 1920;margin:0 auto;background:#000;">
+      <img src="https://scripts.trackplay.io/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6/portrait.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;">
+    </div>
+  </div>
+  <script src="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6.js" async></script>
+
+  <!-- Botão: id botao-questionario, começa escondido; aparece só no sinal de pitch do TrackPlay -->
+  <div class="acao">
+    <button id="botao-questionario" type="button" style="display:none">Quero que a equipe analise a minha imobiliária</button>
+  </div>
+
+  <!-- Questionário na própria página: uma pergunta por tela -->
+  <section class="quiz" id="quiz" aria-label="Questionário de análise" aria-live="polite">
+    <div class="progresso" id="progresso"><span id="progresso-txt">Etapa 1 de 8</span><span class="barra"><i id="progresso-barra"></i></span></div>
+
+    <!-- Tela 1 · Contato -->
+    <div class="tela ativa" data-tela="1">
+      <h2>Para a equipe falar com você</h2>
+      <div class="campo">
+        <label for="f-nome">Seu nome</label>
+        <input id="f-nome" name="nome" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" required>
+      </div>
+      <div class="campo">
+        <label for="f-whatsapp">Seu WhatsApp (com DDD)</label>
+        <input id="f-whatsapp" name="whatsapp" type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="go" placeholder="(11) 91234-5678" maxlength="16" required>
+      </div>
+      <p class="erro" id="erro-1" role="alert"></p>
+      <button class="continuar" type="button" data-acao="continuar">Continuar</button>
+      <p class="privacidade">Seus dados são usados só para a equipe entrar em contato com você.</p>
+    </div>
+
+    <!-- Tela 2 · Imobiliária -->
+    <div class="tela" data-tela="2">
+      <h2>Sobre a sua imobiliária</h2>
+      <div class="campo">
+        <label for="f-imob">Nome da imobiliária</label>
+        <input id="f-imob" name="imobiliaria" type="text" autocomplete="organization" enterkeyhint="next" maxlength="120" required>
+      </div>
+      <div class="campo">
+        <label for="f-cidade">Cidade</label>
+        <input id="f-cidade" name="cidade" type="text" autocomplete="address-level2" enterkeyhint="go" maxlength="80" required>
+      </div>
+      <p class="erro" id="erro-2" role="alert">Preencha o nome da imobiliária e a cidade.</p>
+      <button class="continuar" type="button" data-acao="continuar">Continuar</button>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 3 · Papel -->
+    <div class="tela" data-tela="3">
+      <h2>Qual é o seu papel na imobiliária?</h2>
+      <div class="opcoes" data-campo="papel">
+        <button class="opcao" type="button">Sou dono ou sócio</button>
+        <button class="opcao" type="button">Sou gerente</button>
+        <button class="opcao" type="button">Sou corretor</button>
+      </div>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 4 · Corretores -->
+    <div class="tela" data-tela="4">
+      <h2>Quantos corretores você tem hoje?</h2>
+      <div class="opcoes" data-campo="corretores">
+        <button class="opcao" type="button">Só eu</button>
+        <button class="opcao" type="button">2 a 4</button>
+        <button class="opcao" type="button">5 a 10</button>
+        <button class="opcao" type="button">11 a 20</button>
+        <button class="opcao" type="button">Mais de 20</button>
+      </div>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 5 · Faturamento -->
+    <div class="tela" data-tela="5">
+      <h2>Quanto a imobiliária fatura por mês, em média?</h2>
+      <div class="opcoes" data-campo="faturamento_mensal">
+        <button class="opcao" type="button">Até R$ 30 mil</button>
+        <button class="opcao" type="button">De R$ 30 mil a R$ 70 mil</button>
+        <button class="opcao" type="button">De R$ 70 mil a R$ 100 mil</button>
+        <button class="opcao" type="button">De R$ 100 mil a R$ 200 mil</button>
+        <button class="opcao" type="button">Acima de R$ 200 mil</button>
+      </div>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 6 · Anúncios -->
+    <div class="tela" data-tela="6">
+      <h2>Quanto você investe em anúncios por mês?</h2>
+      <div class="opcoes" data-campo="investimento_anuncios">
+        <button class="opcao" type="button">Ainda não invisto</button>
+        <button class="opcao" type="button">Até R$ 1 mil</button>
+        <button class="opcao" type="button">De R$ 1 mil a R$ 3 mil</button>
+        <button class="opcao" type="button">De R$ 3 mil a R$ 10 mil</button>
+        <button class="opcao" type="button">Mais de R$ 10 mil</button>
+      </div>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 7 · Fechamento -->
+    <div class="tela" data-tela="7">
+      <h2>Das vendas do último mês, quantas você fechou pessoalmente?</h2>
+      <div class="opcoes" data-campo="vendas_fechadas_pessoalmente">
+        <button class="opcao" type="button">Quase todas</button>
+        <button class="opcao" type="button">Mais da metade</button>
+        <button class="opcao" type="button">Menos da metade</button>
+        <button class="opcao" type="button">Nenhuma</button>
+      </div>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela 8 · Horário (última: botão Enviar) -->
+    <div class="tela" data-tela="8">
+      <h2>Qual o melhor horário para a minha equipe te ligar?</h2>
+      <div class="opcoes" data-campo="melhor_horario">
+        <button class="opcao" type="button">Manhã</button>
+        <button class="opcao" type="button">Tarde</button>
+        <button class="opcao" type="button">Noite</button>
+      </div>
+      <p class="erro" id="erro-8" role="alert"></p>
+      <button class="continuar" type="button" data-acao="enviar">Enviar</button>
+      <button class="voltar" type="button" data-acao="voltar">Voltar</button>
+    </div>
+
+    <!-- Tela final -->
+    <div class="tela fim" data-tela="9">
+      <div class="selo" aria-hidden="true">✓</div>
+      <p>Recebi as suas respostas. A minha equipe vai analisar e entrar em contato pelo WhatsApp.</p>
+    </div>
+  </section>
+
+  <footer>Sena Comercial</footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var CFG = window.MAVIS_CONFIG || {};
+  var CHAVE_BOTAO = "mavis_vsl_botao_visto";
+  var CHAVE_UTM = "mavis_vsl_utm";
+  var botao = document.getElementById("botao-questionario");
+  var quiz = document.getElementById("quiz");
+  var telas = Array.prototype.slice.call(quiz.querySelectorAll(".tela"));
+  var telaAtual = 1;
+  var respostas = {};
+  var tempoVideo = 0;          /* último segundo conhecido do vídeo */
+  var cliqueBotao = null;      /* segundo do vídeo no clique do botão */
+  var leadParcialEnviado = null;
+  var playDisparado = false;
+  var pitchDisparado = false;
+
+  /* ---------- utilidades seguras ---------- */
+  function pixel(tipo, nome, dados, eventId){
+    return window.__mavisPixel ? window.__mavisPixel(tipo, nome, dados, eventId) : (eventId || "");
+  }
+  function cookieMeta(n){
+    try{
+      var m = document.cookie.match(new RegExp("(?:^|; )" + n.replace(/[.$?*|{}()\[\]\\\/+^]/g, "\\$&") + "=([^;]*)"));
+      return m ? decodeURIComponent(m[1]) : "";
+    }catch(e){ return ""; }
+  }
+  function valorFbc(){
+    var c = cookieMeta("_fbc");
+    if(c) return c;
+    var fbclid = (utm && utm.fbclid) || "";
+    if(!fbclid) return "";
+    return "fb.1." + Date.now() + "." + fbclid;
+  }
+  function tp(nome, dados){
+    try{ if(window.trackplay && typeof window.trackplay.track === "function"){ window.trackplay.track(nome, dados || {}); } }catch(e){}
+  }
+  function guarda(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+  function le(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function mmss(s){ s = Math.max(0, Math.floor(s || 0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+  function agoraBR(){
+    /* data e hora de São Paulo com fuso explícito (UTC-3) */
+    var d = new Date(Date.now() - 3*3600*1000);
+    return d.toISOString().replace("Z","").replace(/\.\d+$/,"") + "-03:00";
+  }
+
+  /* ---------- parâmetros do anúncio (guardados para a sessão toda) ---------- */
+  var NOMES_UTM = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","ad_id","adset_id","campaign_id","fbclid"];
+  var utm = {};
+  try{
+    var salvos = JSON.parse(sessionStorage.getItem(CHAVE_UTM) || "{}");
+    var qs = new URLSearchParams(location.search);
+    NOMES_UTM.forEach(function(n){ utm[n] = qs.get(n) || salvos[n] || ""; });
+    sessionStorage.setItem(CHAVE_UTM, JSON.stringify(utm));
+  }catch(e){ NOMES_UTM.forEach(function(n){ utm[n] = utm[n] || ""; }); }
+
+  /* ---------- botão no sinal de pitch ---------- */
+  function rolaAteBotao(){
+    var r = botao.getBoundingClientRect();
+    var alturaTela = window.innerHeight || document.documentElement.clientHeight;
+    var falta = r.bottom - alturaTela + 20;
+    if(falta > 0){ window.scrollBy({ top: falta, behavior: "smooth" }); } /* só o bastante para o botão entrar */
+  }
+  function mostraBotao(origem){
+    if(pitchDisparado) return;
+    pitchDisparado = true;
+    botao.style.display = "";
+    botao.style.visibility = "visible";
+    botao.classList.add("surgiu");
+    guarda(CHAVE_BOTAO, "1");
+    if(origem !== "retorno"){
+      pixel("trackCustom", "VSL_Pitch");
+      tp("botao_questionario_exibido", { segundo: Math.floor(tempoVideo) });
+      setTimeout(rolaAteBotao, 60);
+    }
+  }
+  /* Quem já chegou ao botão antes vê o botão desde o começo */
+  if(le(CHAVE_BOTAO) === "1" || /[?&]botao=1\b/.test(location.search)){ mostraBotao("retorno"); }
+
+  function aoTempo(s){
+    if(typeof s !== "number" || !isFinite(s)) return;
+    tempoVideo = s;
+  }
+  function aoSom(){
+    if(playDisparado) return;
+    playDisparado = true;
+    pixel("track", "ViewContent", { content_name: "VSL MaVIS", content_category: "video", content_type: "video" });
+  }
+
+  /* Reforço: sinal de pitch no document (docs: «The Pitch marker»).
+     Se o player.on('pitch') já tiver mostrado o botão, mostraBotao() não repete
+     o pixel nem a rolagem. Mantido para o caso de o evento vir só por aqui.
+     Fonte: runtime trackplay-runtime.*.js; docs.trackplay.io/player/cta-and-timing */
+  document.addEventListener("trackplay:pitch-time-reached", function(e){
+    var d = (e && e.detail) || {};
+    if(typeof d.actual_time === "number") aoTempo(d.actual_time);
+    else if(typeof d.time_seconds === "number") aoTempo(d.time_seconds);
+    mostraBotao("pitch");
+  });
+
+  /* ---------- integração com o player TrackPlay ---------- */
+  document.addEventListener("TrackPlayReady", function(e){
+    var player = e && e.detail && e.detail.player;
+    if(!player) return;
+    window.__mavisPlayer = player;
+    if(typeof player.on === "function"){
+      /* "time" só dispara com o vídeo tocando COM som — usado para ViewContent e para guardar o minuto do clique, nunca para mostrar o botão */
+      try{ player.on("time", function(ev){ aoSom(); aoTempo(ev && ev.detail && ev.detail.time); }); }catch(err){}
+      /* Item 5 do documento da página: o player avisa o pitch neste evento.
+         mostraBotao() já impede disparo duplicado com o reforço trackplay:pitch-time-reached. */
+      try{ player.on("pitch", function(ev){
+        var d = (ev && ev.detail) || ev || {};
+        if(typeof d.time === "number") aoTempo(d.time);
+        else if(typeof d.actual_time === "number") aoTempo(d.actual_time);
+        else if(typeof d.time_seconds === "number") aoTempo(d.time_seconds);
+        mostraBotao("pitch");
+      }); }catch(err){}
+    }
+    /* vídeo interno: tempo (minuto do clique) e ativação do som */
+    var tentativas = 0;
+    var t = setInterval(function(){
+      var v = player.videoElement;
+      if(v && v.addEventListener){
+        clearInterval(t);
+        v.addEventListener("timeupdate", function(){ aoTempo(v.currentTime); });
+        v.addEventListener("volumechange", function(){ if(!v.muted && v.volume > 0 && !v.paused) aoSom(); });
+        v.addEventListener("playing", function(){ if(!v.muted && v.volume > 0) aoSom(); });
+      }else if(++tentativas > 100){ clearInterval(t); }
+    }, 100);
+  });
+
+  /* ---------- clique no botão: abre o questionário e desce até ele ---------- */
+  botao.addEventListener("click", function(){
+    try{ var v = window.__mavisPlayer && window.__mavisPlayer.videoElement; if(v && isFinite(v.currentTime)) tempoVideo = v.currentTime; }catch(e){}
+    if(cliqueBotao === null) cliqueBotao = tempoVideo;
+    var primeiraVez = !quiz.classList.contains("aberto");
+    quiz.classList.add("aberto");
+    if(primeiraVez) tp("botao_questionario_clicado", { segundo: Math.floor(cliqueBotao) });
+    quiz.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  /* ---------- navegação do questionário ---------- */
+  var TOTAL = 8;
+  function vaiPara(n){
+    telaAtual = n;
+    telas.forEach(function(t){ t.classList.toggle("ativa", parseInt(t.getAttribute("data-tela"),10) === n); });
+    var prog = document.getElementById("progresso");
+    if(n > TOTAL){ prog.style.display = "none"; }
+    else{
+      document.getElementById("progresso-txt").textContent = "Etapa " + n + " de " + TOTAL;
+      document.getElementById("progresso-barra").style.width = (n/TOTAL*100) + "%";
+    }
+    var topo = quiz.getBoundingClientRect().top;
+    if(topo < 0 || topo > window.innerHeight * 0.5) quiz.scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+
+  /* ---------- WhatsApp BR ---------- */
+  function soDigitos(s){ return (s || "").replace(/\D/g, ""); }
+  function normalizaWhats(s){
+    var d = soDigitos(s);
+    if(d.length > 11 && d.indexOf("55") === 0) d = d.slice(2);
+    if(d.length > 11 && d.charAt(0) === "0") d = d.replace(/^0+/, "");
+    return d;
+  }
+  function whatsValido(d){
+    /* DDD válido (11–99, sem 0 no segundo dígito) + celular 9XXXXXXXX ou fixo 2–5XXXXXXX */
+    if(!/^[1-9][1-9]/.test(d)) return false;
+    return /^[1-9][1-9]9\d{8}$/.test(d) || /^[1-9][1-9][2-5]\d{7}$/.test(d);
+  }
+  function mascara(d){
+    d = d.slice(0, 11);
+    if(d.length <= 2) return d.length ? "(" + d : "";
+    if(d.length <= 6) return "(" + d.slice(0,2) + ") " + d.slice(2);
+    if(d.length <= 10) return "(" + d.slice(0,2) + ") " + d.slice(2,6) + "-" + d.slice(6);
+    return "(" + d.slice(0,2) + ") " + d.slice(2,7) + "-" + d.slice(7);
+  }
+  var campoWhats = document.getElementById("f-whatsapp");
+  campoWhats.addEventListener("input", function(){
+    var d = normalizaWhats(campoWhats.value);
+    campoWhats.value = mascara(d);
+    campoWhats.removeAttribute("aria-invalid");
+  });
+
+  /* ---------- envio ao CRM ---------- */
+  function montaPayload(tipo){
+    var p = {
+      tipo: tipo,                                     /* "lead_parcial" (tela 1) ou "lead_completo" (Enviar) */
+      chave_whatsapp: respostas.whatsapp_e164 || "",  /* chave para o CRM juntar os dois envios */
+      nome: respostas.nome || "",
+      whatsapp: respostas.whatsapp_e164 || "",
+      whatsapp_formatado: respostas.whatsapp_formatado || ""
+    };
+    if(tipo === "lead_completo"){
+      p.imobiliaria = respostas.imobiliaria || "";
+      p.cidade = respostas.cidade || "";
+      p.papel = respostas.papel || "";
+      p.corretores = respostas.corretores || "";
+      p.faturamento_mensal = respostas.faturamento_mensal || "";
+      p.investimento_anuncios = respostas.investimento_anuncios || "";
+      p.vendas_fechadas_pessoalmente = respostas.vendas_fechadas_pessoalmente || "";
+      p.melhor_horario = respostas.melhor_horario || "";
+    }
+    NOMES_UTM.forEach(function(n){ p[n] = utm[n] || ""; });
+    p.pagina_url = location.href;
+    p.event_source_url = location.href;
+    p.fbp = cookieMeta("_fbp");
+    p.fbc = valorFbc();
+    p.user_agent = navigator.userAgent || "";
+    p.eventos_pixel = {
+      PageView: (window.__mavisEventos && window.__mavisEventos.PageView) || "",
+      ViewContent: (window.__mavisEventos && window.__mavisEventos.ViewContent) || "",
+      VSL_Pitch: (window.__mavisEventos && window.__mavisEventos.VSL_Pitch) || "",
+      Lead: (window.__mavisEventos && window.__mavisEventos.Lead) || ""
+    };
+    p.enviado_em = agoraBR();
+    p.enviado_em_utc = new Date().toISOString();
+    p.minuto_clique_botao = cliqueBotao === null ? "" : mmss(cliqueBotao);
+    p.segundo_clique_botao = cliqueBotao === null ? null : Math.floor(cliqueBotao);
+    try{ p.trackplay_sessao = (window.TrackPlay && typeof window.TrackPlay.getSessionId === "function" && window.TrackPlay.getSessionId()) || ""; }catch(e){ p.trackplay_sessao = ""; }
+    return p;
+  }
+  function mandaCRM(payload){
+    var url = (CFG.WEBHOOK_URL || "").trim();
+    if(!url){
+      try{ console.warn("[MaVIS] WEBHOOK_URL vazio: envio não realizado.", payload); }catch(e){}
+      window.__mavisUltimoEnvio = payload;
+      return Promise.resolve({ ok:true, simulado:true });
+    }
+    var corpo = JSON.stringify(payload);
+    function tenta(n){
+      return fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body:corpo, keepalive:true, mode:"cors" })
+        .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return { ok:true }; })
+        .catch(function(err){
+          /* Falha de rede/CORS: tenta de novo e, por fim, envia em modo simples (sem leitura da resposta) */
+          if(n < 1) return new Promise(function(res){ setTimeout(res, 900); }).then(function(){ return tenta(n+1); });
+          return fetch(url, { method:"POST", mode:"no-cors", headers:{ "Content-Type":"text/plain;charset=UTF-8" }, body:corpo, keepalive:true })
+            .then(function(){ return { ok:true, opaco:true }; });
+        });
+    }
+    return tenta(0);
+  }
+
+  /* ---------- depois do Lead: agenda de agendamentos (Google Calendar) ---------- */
+  function urlAgenda(){
+    var u = (CFG.BOOKING_URL || "").trim();
+    return /^https:\/\/(calendar\.app\.google|calendar\.google\.com)\//.test(u) ? u : "";
+  }
+  function vaiParaAgenda(){
+    var u = urlAgenda();
+    if(!u) return; /* sem link: fica a tela de confirmação */
+    var tela = quiz.querySelector('[data-tela="9"]');
+    if(tela){
+      tela.innerHTML = '<div class="selo" aria-hidden="true">\u2713</div>' +
+        '<p>Recebi as suas respostas. Agora escolha o melhor horário na minha agenda.</p>' +
+        '<p><a id="link-agenda" class="btn-agenda" href="' + u + '" rel="noopener">Escolher o horário</a></p>';
+    }
+    tp("redirect_agenda", {});
+    /* dá um instante para o pixel e a CAPI saírem antes de trocar de página */
+    setTimeout(function(){ try{ window.location.assign(u); }catch(e){} }, 1800);
+  }
+
+  /* ---------- Tela 1 e 2: campos ---------- */
+  function erro(n, msg){
+    var el = document.getElementById("erro-" + n);
+    if(!el) return;
+    if(msg){ el.textContent = msg; el.classList.add("visivel"); } else { el.classList.remove("visivel"); }
+  }
+  function validaTela1(){
+    var nome = document.getElementById("f-nome").value.trim().replace(/\s+/g, " ");
+    var d = normalizaWhats(campoWhats.value);
+    if(nome.length < 2){ erro(1, "Escreva o seu nome para continuar."); document.getElementById("f-nome").focus(); return false; }
+    if(!whatsValido(d)){
+      erro(1, "Confira o WhatsApp: DDD + número, por exemplo (11) 91234-5678.");
+      campoWhats.setAttribute("aria-invalid", "true"); campoWhats.focus(); return false;
+    }
+    erro(1, null);
+    respostas.nome = nome;
+    respostas.whatsapp_e164 = "55" + d;
+    respostas.whatsapp_formatado = mascara(d);
+    window.__mavisUsuario = { ph: respostas.whatsapp_e164, fn: nome.split(" ")[0] };
+    return true;
+  }
+  function validaTela2(){
+    var imob = document.getElementById("f-imob").value.trim();
+    var cid = document.getElementById("f-cidade").value.trim();
+    if(!imob || !cid){ erro(2, "Preencha o nome da imobiliária e a cidade."); (imob ? document.getElementById("f-cidade") : document.getElementById("f-imob")).focus(); return false; }
+    erro(2, null);
+    respostas.imobiliaria = imob; respostas.cidade = cid;
+    return true;
+  }
+
+  quiz.addEventListener("click", function(ev){
+    var alvo = ev.target.closest("button");
+    if(!alvo || !quiz.contains(alvo)) return;
+    var acao = alvo.getAttribute("data-acao");
+
+    if(acao === "voltar"){ if(telaAtual > 1) vaiPara(telaAtual - 1); return; }
+
+    if(acao === "continuar"){
+      if(telaAtual === 1){
+        if(!validaTela1()) return;
+        /* 1º envio: cria o lead (só quando nome/WhatsApp mudaram) */
+        var chave = respostas.nome + "|" + respostas.whatsapp_e164;
+        if(leadParcialEnviado !== chave){
+          leadParcialEnviado = chave;
+          mandaCRM(montaPayload("lead_parcial")).catch(function(){ leadParcialEnviado = null; });
+          tp("lead_parcial", {});
+        }
+        vaiPara(2); return;
+      }
+      if(telaAtual === 2){ if(validaTela2()) vaiPara(3); return; }
+    }
+
+    if(alvo.classList.contains("opcao")){
+      var grupo = alvo.closest(".opcoes");
+      var campo = grupo.getAttribute("data-campo");
+      respostas[campo] = alvo.textContent.trim();
+      grupo.querySelectorAll(".opcao").forEach(function(o){ o.setAttribute("aria-pressed", o === alvo ? "true" : "false"); });
+      if(telaAtual < 8){ setTimeout(function(){ vaiPara(telaAtual + 1); }, 160); } /* um toque avança */
+      else { erro(8, null); }
+      return;
+    }
+
+    if(acao === "enviar"){
+      if(!respostas.melhor_horario){ erro(8, "Escolha um horário para continuar."); return; }
+      erro(8, null);
+      alvo.disabled = true; alvo.textContent = "Enviando…";
+      var leadEventId = window.__mavisNovoEventId("Lead");
+      var payloadLead = montaPayload("lead_completo");
+      payloadLead.eventos_pixel.Lead = leadEventId;
+      payloadLead.event_id = leadEventId;
+      mandaCRM(payloadLead).then(function(){
+        pixel("track", "Lead", { content_name: "questionario-mavis", content_category: "lead" }, leadEventId);
+        tp("quiz_completed", {
+          papel: respostas.papel, corretores: respostas.corretores,
+          faturamento: respostas.faturamento_mensal, investimento: respostas.investimento_anuncios
+        });
+        vaiPara(9);
+        vaiParaAgenda();
+      }).catch(function(){
+        alvo.disabled = false; alvo.textContent = "Enviar";
+        erro(8, "Não consegui enviar agora. Confira a sua internet e toque em Enviar de novo.");
+      });
+    }
+  });
+
+  /* Enter no campo avança */
+  ["f-nome","f-whatsapp","f-imob","f-cidade"].forEach(function(id){
+    var el = document.getElementById(id);
+    el.addEventListener("keydown", function(ev){
+      if(ev.key !== "Enter") return;
+      ev.preventDefault();
+      if(id === "f-nome"){ campoWhats.focus(); return; }
+      if(id === "f-imob"){ document.getElementById("f-cidade").focus(); return; }
+      var btn = el.closest(".tela").querySelector("[data-acao='continuar']");
+      if(btn) btn.click();
+    });
+  });
+
+  /* Celular: o teclado não pode cobrir o campo */
+  function mantemVisivel(el){
+    if(!el) return;
+    var vv = window.visualViewport;
+    var alturaVisivel = vv ? vv.height : window.innerHeight;
+    var r = el.getBoundingClientRect();
+    var offsetTopo = vv ? vv.offsetTop : 0;
+    if(r.bottom > offsetTopo + alturaVisivel - 24 || r.top < offsetTopo + 12){
+      el.scrollIntoView({ behavior:"smooth", block:"center" });
+    }
+  }
+  quiz.addEventListener("focusin", function(ev){
+    if(ev.target.tagName !== "INPUT") return;
+    setTimeout(function(){ mantemVisivel(ev.target); }, 320);
+  });
+  if(window.visualViewport){
+    window.visualViewport.addEventListener("resize", function(){
+      var a = document.activeElement;
+      if(a && a.tagName === "INPUT" && quiz.contains(a)) mantemVisivel(a);
+    });
+  }
+})();
+</script>
+</body>
+</html>
