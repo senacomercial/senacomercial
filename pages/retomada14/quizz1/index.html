@@ -121,6 +121,12 @@ details p{font-size:15px;margin-top:8px}
 .ph{border:3px dashed var(--coral);border-radius:18px;padding:20px;margin-top:16px;background:var(--deep)}
 .ph code{display:block;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--rose);margin-top:8px;word-break:break-all}
 .sim{display:inline-block;background:#E8C4B0;color:#3A241C;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;letter-spacing:.05em;margin-bottom:10px}
+.ugc{position:relative;width:min(100%,280px);margin:12px auto 0;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#1A0E28;border:2px solid var(--line)}
+.ugc video{width:100%;height:100%;object-fit:cover;display:block;background:transparent}
+.ugc-poster{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:18px;color:var(--mute);font-size:14px;background:linear-gradient(#3A2260,#1A0E28)}
+.ugc-poster[hidden]{display:none}
+.ugc-som{position:absolute;right:10px;bottom:10px;background:rgba(26,14,40,.78);color:var(--cream);border:0;border-radius:999px;padding:8px 12px;font-size:14px}
+.selo{margin-top:12px;font-size:12px;color:var(--mute);letter-spacing:.01em}
 footer{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.5}
 footer a{color:var(--rose)}
 .card a{color:var(--rose-ink)}
@@ -241,12 +247,18 @@ footer a{color:var(--rose)}
     </div>
   </section>
 
-  <!-- AVISO SAUDE -->
-  <section class="screen" data-id="aviso">
-    <h2>Antes de seguir, um cuidado importante</h2>
-    <div class="warn">Converse com seu médico antes de começar qualquer treino. O Retomada 14 é um plano geral, com exercícios simples, e não substitui a orientação de um médico ou de um profissional de Educação Física.</div>
-    <p class="lead" style="margin-top:16px">Se o seu médico liberar, o seu plano já vai vir na versão sem pulos.</p>
-    <button class="cta" data-next>Entendi, continuar</button>
+  <!-- DEPOIMENTO · só aparece quando VIDEO_DEPOIMENTO_URL tiver um endereço -->
+  <section class="screen" data-id="depoimento">
+    <h2>Antes de seguir</h2>
+    <div class="ugc">
+      <video id="depoVideo" playsinline muted autoplay loop preload="none"></video>
+      <p class="ugc-poster" id="depoPoster">Vídeo</p>
+      <button class="ugc-som" id="depoSom" type="button" aria-pressed="false">Ativar som</button>
+    </div>
+    <p class="lead" id="depoLegenda" hidden></p>
+    <p class="selo">depoimento ilustrativo, pessoa gerada por IA</p>
+    <p class="small" id="depoMedico" hidden>Se o seu médico liberar, o seu plano já vai vir na versão sem pulos.</p>
+    <button class="cta" data-next>Continuar</button>
   </section>
 
   <!-- 6 · LOCAL -->
@@ -290,51 +302,6 @@ footer a{color:var(--rose)}
       <p class="err" id="telErr" hidden>Digite um DDD e um número válido.</p>
       <button class="cta" id="telBtn" type="submit">Continuar</button>
       <p class="small" style="margin-top:14px">Ao continuar você aceita receber mensagens sobre o seu plano. Pode sair quando quiser.</p>
-    </form>
-  </section>
-
-  <!-- E-MAIL, CPF, UF -->
-  <section class="screen" data-id="contato">
-    <h2>Qual é o seu e-mail?</h2>
-    <p class="small">O acesso do plano chega nele.</p>
-    <form id="formContato" autocomplete="on">
-      <input class="field" id="emailInput" type="email" name="email" autocomplete="email" inputmode="email" maxlength="80" placeholder="voce@email.com" aria-describedby="emailErr">
-      <p class="err" id="emailErr" hidden>Digite um e-mail válido.</p>
-      <label class="small" for="cpfInput" style="display:block;margin-top:18px">CPF <span style="font-weight:400">opcional, agiliza seu checkout</span></label>
-      <input class="field" id="cpfInput" type="text" name="cpf" autocomplete="off" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" aria-describedby="cpfErr" style="margin-top:8px">
-      <p class="err" id="cpfErr" hidden>Confira os dígitos do CPF.</p>
-      <label class="small" for="ufInput" style="display:block;margin-top:18px">Estado <span style="font-weight:400">opcional</span></label>
-      <select class="field" id="ufInput" name="address-level1" autocomplete="address-level1" style="margin-top:8px">
-        <option value="">Selecione</option>
-        <option value="AC">Acre</option>
-        <option value="AL">Alagoas</option>
-        <option value="AP">Amapá</option>
-        <option value="AM">Amazonas</option>
-        <option value="BA">Bahia</option>
-        <option value="CE">Ceará</option>
-        <option value="DF">Distrito Federal</option>
-        <option value="ES">Espírito Santo</option>
-        <option value="GO">Goiás</option>
-        <option value="MA">Maranhão</option>
-        <option value="MT">Mato Grosso</option>
-        <option value="MS">Mato Grosso do Sul</option>
-        <option value="MG">Minas Gerais</option>
-        <option value="PA">Pará</option>
-        <option value="PB">Paraíba</option>
-        <option value="PR">Paraná</option>
-        <option value="PE">Pernambuco</option>
-        <option value="PI">Piauí</option>
-        <option value="RJ">Rio de Janeiro</option>
-        <option value="RN">Rio Grande do Norte</option>
-        <option value="RS">Rio Grande do Sul</option>
-        <option value="RO">Rondônia</option>
-        <option value="RR">Roraima</option>
-        <option value="SC">Santa Catarina</option>
-        <option value="SP">São Paulo</option>
-        <option value="SE">Sergipe</option>
-        <option value="TO">Tocantins</option>
-      </select>
-      <button class="cta" id="contatoBtn" type="submit">Continuar</button>
     </form>
   </section>
 
@@ -394,7 +361,7 @@ footer a{color:var(--rose)}
         <details><summary>Preciso de equipamento?</summary><p>Não. Uma cadeira firme e uma mochila já bastam.</p></details>
         <details><summary>E se eu tiver dor ou lesão?</summary><p>Converse com seu médico antes. O plano é geral e não substitui orientação profissional.</p></details>
         <details><summary>Tem renovação ou mensalidade?</summary><p>Não. Você paga uma vez só.</p></details>
-        <details><summary>Como recebo?</summary><p>Logo depois da compra, por e-mail, com o acesso ao PDF e ao app.</p></details>
+        <details><summary>Como recebo?</summary><p>Você coloca o e-mail no pagamento e o acesso chega na hora, com o PDF e o app.</p></details>
       </div>
     </div>
   </section>
@@ -441,7 +408,7 @@ footer a{color:var(--rose)}
   <section class="screen" data-id="obrigado">
     <span class="sim">SIMULAÇÃO</span>
     <h1 id="o-titulo">Pronto. Seu plano está a caminho.</h1>
-    <p class="lead">O acesso chega no e-mail da compra em alguns minutos. Confira também a caixa de spam.</p>
+    <p class="lead">Você coloca o e-mail no pagamento e o acesso chega na hora. Confira também a caixa de spam.</p>
     <div class="card">
       <h3>Seu primeiro passo, hoje</h3>
       <ul class="ticks">
@@ -508,7 +475,9 @@ footer a{color:var(--rose)}
   var viewSent = false, leadSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
-  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','telefone','contato','montando','resultado'];
+  var VIDEO_DEPOIMENTO_URL = '';
+  var VIDEO_DEPOIMENTO_LEGENDA = '';
+  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
   function show(id, push){
@@ -516,12 +485,14 @@ footer a{color:var(--rose)}
     Object.keys(screens).forEach(function(k){ screens[k].classList.toggle('on', k===id); });
     cur = id;
     var s = screens[id], q = s.dataset.q ? +s.dataset.q : null;
-    var pre = {capa:0,ponte:3,aviso:5,montando:8,telefone:8,contato:8,menor:2};
+    var pre = {capa:0,ponte:3,depoimento:5,montando:8,telefone:8,menor:2};
     var done = q!==null ? q-1 : (pre[id]!==undefined ? pre[id] : TOTALQ);
-    var inQuiz = order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='aviso';
+    var inQuiz = order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='depoimento';
     document.getElementById('progWrap').style.visibility = (id==='capa'||!inQuiz) ? 'hidden':'visible';
     document.getElementById('prog').style.width = Math.max(4, Math.round(done/TOTALQ*100))+'%';
-    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='contato' ? 'Seus dados' : ''));
+    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='depoimento' ? 'Depoimento' : ''));
+    if(id==='depoimento') armVideo();
+    else parkVideo();
     document.getElementById('back').classList.toggle('on', inQuiz && hist.length>0 && id!=='montando');
     window.scrollTo(0,0);
     personalize(id);
@@ -533,8 +504,8 @@ footer a{color:var(--rose)}
     var i = order.indexOf(cur);
     var n = order[i+1];
     if(cur==='idade' && A.idade==='menor') n='menor';
-    if(cur==='artic' && A.artic==='saude') n='aviso';
-    if(cur==='aviso') n='local';
+    if(cur==='artic' && A.artic==='saude' && videoReady()) n='depoimento';
+    if(cur==='depoimento') n='local';
     show(n);
   }
 
@@ -606,7 +577,7 @@ footer a{color:var(--rose)}
     var g = e.target.closest('[data-goto]');
     if(g){
       if(g.dataset.acc) A.extra = g.dataset.acc;
-      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; document.getElementById('emailInput').value=''; document.getElementById('cpfInput').value=''; document.getElementById('ufInput').value=''; }
+      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; }
       if(g.dataset.goto==='obrigado'){
         var itens=['Retomada 14'];
         if(A.extra==='upsell') itens.push('Plano Turbo 28 Dias');
@@ -622,9 +593,6 @@ footer a{color:var(--rose)}
     new URLSearchParams(location.search).forEach(function(v, k){ dest.searchParams.set(k, v); });
     if(A.nomeCompleto) dest.searchParams.set('name', A.nomeCompleto);
     if(A.phone) dest.searchParams.set('phone', A.phone);
-    if(A.email) dest.searchParams.set('email', A.email);
-    if(A.cpf) dest.searchParams.set('cpf', A.cpf);
-    if(A.uf) dest.searchParams.set('region', 'br');
     return dest.toString();
   }
   function goCheckout(base){
@@ -665,33 +633,11 @@ footer a{color:var(--rose)}
     if(d.length === 11 && d.charAt(2) !== '9') return false;
     return true;
   }
-  function validEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && v.length<=80; }
-  function cpfDigits(v){ return String(v||'').replace(/\D/g,'').slice(0,11); }
-  function maskCpf(v){
-    var d = cpfDigits(v);
-    if(d.length<=3) return d;
-    if(d.length<=6) return d.slice(0,3)+'.'+d.slice(3);
-    if(d.length<=9) return d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6);
-    return d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
-  }
-  function validCpf(d){
-    if(!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
-    var s=0, i, r;
-    for(i=0;i<9;i++) s += +d.charAt(i)*(10-i);
-    r = (s*10)%11; if(r===10) r=0;
-    if(r !== +d.charAt(9)) return false;
-    s=0;
-    for(i=0;i<10;i++) s += +d.charAt(i)*(11-i);
-    r = (s*10)%11; if(r===10) r=0;
-    return r === +d.charAt(10);
-  }
   function userFields(){
     var o = {};
     if(A.nome) o.fn = A.nome;
     if(A.sobrenome) o.ln = A.sobrenome;
     if(A.phone) o.ph = A.phone;
-    if(A.email) o.em = A.email;
-    if(A.uf) o.st = A.uf;
     return o;
   }
   function leadPayload(){
@@ -702,12 +648,9 @@ footer a{color:var(--rose)}
     var lead = {
       name: A.nomeCompleto || A.nome || '',
       phone: A.phone || '',
-      email: A.email || '',
       answers: {barreira:A.barreira||'', idade:A.idade||'', tempo:A.tempo||'', nivel:A.nivel||'', artic:A.artic||'', local:A.local||'', objetivo:A.objetivo||''},
       utm: utm
     };
-    if(A.cpf) lead.cpf = A.cpf;
-    if(A.uf) lead.uf = A.uf;
     lead.quiz = {nivel:A.nivel||'', artic:A.artic||'', local:A.local||'', tempo:A.tempo||'', barreira:A.barreira||'', objetivo:A.objetivo||''};
     persistQuiz();
     return lead;
@@ -728,32 +671,45 @@ footer a{color:var(--rose)}
     if(!validPhone(d)){ err.hidden = false; return; }
     err.hidden = true;
     A.phone = d;
-    show('contato');
-  }
-  function saveContato(){
-    var email = document.getElementById('emailInput').value.trim();
-    var emailErr = document.getElementById('emailErr');
-    if(!validEmail(email)){ emailErr.hidden = false; return; }
-    emailErr.hidden = true;
-    var cpf = cpfDigits(document.getElementById('cpfInput').value);
-    var cpfErr = document.getElementById('cpfErr');
-    if(cpf && !validCpf(cpf)){ cpfErr.hidden = false; return; }
-    cpfErr.hidden = true;
-    A.email = email;
-    A.cpf = cpf ? cpf : '';
-    var uf = document.getElementById('ufInput').value;
-    A.uf = /^[A-Z]{2}$/.test(uf) ? uf : '';
     show('montando');
+  }
+  function videoReady(){
+    return typeof VIDEO_DEPOIMENTO_URL === 'string' && VIDEO_DEPOIMENTO_URL.trim() !== '';
+  }
+  function parkVideo(){
+    var v = document.getElementById('depoVideo');
+    if(!v) return;
+    v.pause();
+  }
+  function armVideo(){
+    var v = document.getElementById('depoVideo');
+    var poster = document.getElementById('depoPoster');
+    var legenda = document.getElementById('depoLegenda');
+    var medico = document.getElementById('depoMedico');
+    if(legenda){
+      var texto = (VIDEO_DEPOIMENTO_LEGENDA || '').trim();
+      legenda.textContent = texto;
+      legenda.hidden = !texto;
+    }
+    if(medico) medico.hidden = A.artic !== 'saude';
+    if(!v || !videoReady()) return;
+    if(v.getAttribute('src') !== VIDEO_DEPOIMENTO_URL) v.src = VIDEO_DEPOIMENTO_URL;
+    var play = v.play();
+    if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){});
   }
   document.getElementById('formNome').addEventListener('submit', function(e){ e.preventDefault(); saveName(false); });
   document.getElementById('nomeSkip').addEventListener('click', function(){ saveName(true); });
   document.getElementById('formTel').addEventListener('submit', function(e){ e.preventDefault(); savePhone(); });
   document.getElementById('telInput').addEventListener('input', function(){ this.value = maskPhone(this.value); document.getElementById('telErr').hidden = true; });
   document.getElementById('telInput').addEventListener('change', function(){ this.value = maskPhone(this.value); });
-  document.getElementById('formContato').addEventListener('submit', function(e){ e.preventDefault(); saveContato(); });
-  document.getElementById('emailInput').addEventListener('input', function(){ document.getElementById('emailErr').hidden = true; });
-  document.getElementById('cpfInput').addEventListener('input', function(){ this.value = maskCpf(this.value); document.getElementById('cpfErr').hidden = true; });
-  document.getElementById('cpfInput').addEventListener('change', function(){ this.value = maskCpf(this.value); });
+  document.getElementById('depoSom').addEventListener('click', function(){
+    var v = document.getElementById('depoVideo');
+    if(!v) return;
+    v.muted = !v.muted;
+    this.textContent = v.muted ? 'Ativar som' : 'Tirar som';
+    this.setAttribute('aria-pressed', v.muted ? 'false' : 'true');
+    if(!v.muted){ var play = v.play(); if(play && play.catch) play.catch(function(){}); }
+  });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ show(hist.pop(), false); } });
 
   show('capa', false);
