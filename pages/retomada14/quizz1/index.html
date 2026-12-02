@@ -247,7 +247,7 @@ footer a{color:var(--rose)}
     </div>
   </section>
 
-  <!-- DEPOIMENTO · só aparece quando VIDEO_DEPOIMENTO_URL tiver um endereço -->
+  <!-- DEPOIMENTO · prova social, para todo mundo, entre a pergunta das articulações e o local -->
   <section class="screen" data-id="depoimento">
     <h2>Quem já começou</h2>
     <div class="ugc">
@@ -506,7 +506,7 @@ footer a{color:var(--rose)}
     var i = order.indexOf(cur);
     var n = order[i+1];
     if(cur==='idade' && A.idade==='menor') n='menor';
-    if(cur==='artic' && A.artic==='saude' && videoReady()) n='depoimento';
+    if(cur==='artic' && videoReady()) n='depoimento';
     if(cur==='depoimento') n='local';
     show(n);
   }
