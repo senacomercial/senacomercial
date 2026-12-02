@@ -97,16 +97,6 @@ p{font-size:17px}
 .price b{font-size:44px;line-height:1;color:var(--ink)}
 .price span{font-size:15px;color:#5E7270}
 .tag{display:inline-block;background:var(--coral);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
-.bump{display:flex;gap:12px;align-items:flex-start;border:2px dashed #D5C6AB;border-radius:16px;padding:14px;margin-top:12px;background:#FFF9EE;cursor:pointer}
-.bump.rec{border-color:var(--coral)}
-.bump input{flex:0 0 22px;width:22px;height:22px;margin-top:3px;accent-color:var(--coral)}
-.bump b{display:block;font-size:17px}
-.bump .r{display:inline-block;font-size:12px;font-weight:700;color:var(--coral2);letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
-.bump p{font-size:15px;margin-top:4px}
-.bump .r:empty{display:none}
-.bump .bp{display:block;font-weight:700;color:var(--coral2);font-size:16px;margin-top:2px}
-.total{display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:14px;border-top:1px solid #E3D7C1;font-size:17px;color:var(--ink)}
-.total b{font-size:22px}
 .guar{display:flex;gap:14px;align-items:center;margin-top:16px}
 .seal{flex:0 0 74px;height:74px;border-radius:50%;border:3px solid var(--coral);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--coral);font-weight:700;line-height:1}
 .seal b{font-size:28px}.seal span{font-size:11px;letter-spacing:.06em}
@@ -396,17 +386,6 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
       <p class="small" style="margin-top:8px">Imagem ilustrativa do app.</p>
       <div class="price"><b>R$ 29,90</b><span>pagamento único</span></div>
       <p style="margin-top:6px;font-weight:700">Sem assinatura. Sem renovação automática. Sem cobrança surpresa.</p>
-
-      <h3 style="margin-top:20px;color:var(--ink)">Quer acrescentar? (opcional)</h3>
-      <label class="bump" id="b1">
-        <input type="checkbox" id="bump1" data-price="12.90">
-        <div><span class="r" id="b1rec"></span><b>Versão Baixo Impacto</b><span class="bp">+ R$&nbsp;12,90</span><p>Os mesmos 14 dias sem nenhum pulo, com opções mais leves para cada exercício.</p></div>
-      </label>
-      <label class="bump" id="b2">
-        <input type="checkbox" id="bump2" data-price="9.90">
-        <div><span class="r" id="b2rec"></span><b>Arrancada 5 Dias</b><span class="bp">+ R$&nbsp;9,90</span><p>Cinco treinos de 12 minutos para começar hoje, antes do dia&nbsp;1.</p></div>
-      </label>
-      <div class="total"><span>Total</span><b id="total">R$ 29,90</b></div>
       <button class="cta" id="buy">Quero meu plano</button>
 
       <div class="guar">
@@ -616,8 +595,6 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     }, 90);
   }
 
-  function brl(v){ return 'R$ '+v.toFixed(2).replace('.',','); }
-
   function buildResult(){
     var degrau = A.nivel==='semconst' ? 2 : 1;
     var n = nome();
@@ -639,22 +616,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
       '<b>Dia 3 · 12 min.</b> '+d3extra+((A.tempo==='5'||A.tempo==='varia')?' Dia cheio? Faça o Plano B de 5 minutos.':'')
     ];
     document.getElementById('r-plan').innerHTML = plan.map(function(p){return '<div>'+p+'</div>';}).join('');
-    // Recomendações dos bumps (só marcam como recomendado; nunca pré-selecionam)
-    var r1 = A.artic!=='nenhum' || A.local==='ape';
-    var r2 = A.barreira==='constancia' || A.barreira==='comeco';
-    document.getElementById('b1').classList.toggle('rec', r1);
-    document.getElementById('b1rec').textContent = r1 ? 'Recomendado para você' : '';
-    document.getElementById('b2').classList.toggle('rec', r2);
-    document.getElementById('b2rec').textContent = r2 ? 'Recomendado para você' : '';
-    updTotal();
     if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}, false, {user:userFields(), lead:leadPayload()}); }
-  }
-
-  function updTotal(){
-    var t=29.90;
-    ['bump1','bump2'].forEach(function(id){ var c=document.getElementById(id); if(c.checked) t+=parseFloat(c.dataset.price); });
-    document.getElementById('total').textContent = brl(t);
-    return t;
   }
 
   document.addEventListener('click', function(e){
@@ -669,11 +631,9 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     var g = e.target.closest('[data-goto]');
     if(g){
       if(g.dataset.acc) A.extra = g.dataset.acc;
-      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; document.getElementById('emailInput').value=''; document.getElementById('cpfInput').value=''; document.getElementById('ufInput').value=''; ['bump1','bump2'].forEach(function(i){document.getElementById(i).checked=false;}); }
+      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; document.getElementById('emailInput').value=''; document.getElementById('cpfInput').value=''; document.getElementById('ufInput').value=''; }
       if(g.dataset.goto==='obrigado'){
         var itens=['Retomada 14'];
-        if(document.getElementById('bump1').checked) itens.push('Versão Baixo Impacto');
-        if(document.getElementById('bump2').checked) itens.push('Arrancada 5 Dias');
         if(A.extra==='upsell') itens.push('Plano Turbo 28 Dias');
         if(A.extra==='downsell') itens.push('Turbo 21 Dias');
         document.getElementById('o-itens').textContent = 'Itens desta simulação: '+itens.join(', ')+'.';
@@ -682,9 +642,6 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
       show(g.dataset.goto); return;
     }
   });
-  document.getElementById('bump1').addEventListener('change', updTotal);
-  document.getElementById('bump2').addEventListener('change', updTotal);
-
   // Checkout do downsell de saída. Se esvaziar, cai no checkout de R$ 29,90.
   var KIWIFY_DOWNSELL_URL = 'https://pay.kiwify.com.br/XJAulig';
 
@@ -710,8 +667,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     setTimeout(function(){ window.location.href = href; }, 300);
   }
   document.getElementById('buy').addEventListener('click', function(){
-    var t = Math.round(updTotal() * 100) / 100;
-    track('ClickCheckout', {value:t, currency:'BRL'}, true, {user:userFields()});
+    track('ClickCheckout', {value:29.9, currency:'BRL'}, true, {user:userFields()});
     goCheckout('https://pay.kiwify.com.br/x7088pe');
   });
   function saveName(skip){
