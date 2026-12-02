@@ -95,7 +95,7 @@
     var file = FIGURAS[id];
     if (!file) return '';
     var nome = exercise(id).nome || '';
-    return '<figure class="fig"><img src="/public/retomada14/exercicios/' + file + '" alt="' + esc(nome ? ('Ilustração de ' + nome) : 'Ilustração do exercício') + '" width="800" height="1072" loading="lazy" decoding="async"><figcaption>Imagem ilustrativa</figcaption></figure>';
+    return '<figure class="fig"><img src="/pages/retomada14/exercicios/' + file + '" alt="' + esc(nome ? ('Ilustração de ' + nome) : 'Ilustração do exercício') + '" width="800" height="1072" loading="lazy" decoding="async"><figcaption>Imagem ilustrativa</figcaption></figure>';
   }
   function owned() { return true; }
   function dayRecord(pid) {
