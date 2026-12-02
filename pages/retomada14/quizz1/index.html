@@ -125,7 +125,7 @@ details p{font-size:15px;margin-top:8px}
 .ugc video{width:100%;height:100%;object-fit:cover;display:block;background:transparent}
 .ugc-poster{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:18px;color:var(--mute);font-size:14px;background:linear-gradient(#3A2260,#1A0E28)}
 .ugc-poster[hidden]{display:none}
-.ugc-som{position:absolute;right:10px;bottom:10px;background:rgba(26,14,40,.78);color:var(--cream);border:0;border-radius:999px;padding:8px 12px;font-size:14px}
+.ugc-som{position:absolute;right:10px;bottom:48px;z-index:2;background:rgba(26,14,40,.78);color:var(--cream);border:0;border-radius:999px;padding:8px 12px;font-size:14px}
 .selo{margin-top:12px;font-size:12px;color:var(--mute);letter-spacing:.01em}
 footer{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.5}
 footer a{color:var(--rose)}
@@ -249,14 +249,14 @@ footer a{color:var(--rose)}
 
   <!-- DEPOIMENTO · só aparece quando VIDEO_DEPOIMENTO_URL tiver um endereço -->
   <section class="screen" data-id="depoimento">
-    <h2>Antes de seguir</h2>
+    <h2>Quem já começou</h2>
     <div class="ugc">
-      <video id="depoVideo" playsinline muted autoplay loop preload="none"></video>
+      <video id="depoVideo" playsinline muted autoplay loop controls preload="none"></video>
       <p class="ugc-poster" id="depoPoster">Vídeo</p>
       <button class="ugc-som" id="depoSom" type="button" aria-pressed="false">Ativar som</button>
     </div>
     <p class="lead" id="depoLegenda" hidden></p>
-    <p class="selo">depoimento ilustrativo, pessoa gerada por IA</p>
+    <p class="selo">depoimento ilustrativo · pessoa gerada por IA</p>
     <p class="small" id="depoMedico" hidden>Se o seu médico liberar, o seu plano já vai vir na versão sem pulos.</p>
     <button class="cta" data-next>Continuar</button>
   </section>
@@ -476,8 +476,9 @@ footer a{color:var(--rose)}
   var viewSent = false, leadSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
-  var VIDEO_DEPOIMENTO_URL = '';
-  var VIDEO_DEPOIMENTO_LEGENDA = '';
+  var VIDEO_DEPOIMENTO_URL = '/pages/retomada14/depoimento/depoimento-web.mp4';
+  var VIDEO_DEPOIMENTO_POSTER = '/pages/retomada14/depoimento/depoimento-poster.jpg';
+  var VIDEO_DEPOIMENTO_LEGENDA = 'Como eu voltei a treinar em casa, no tempo que eu tinha.';
   var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
@@ -696,9 +697,12 @@ footer a{color:var(--rose)}
     }
     if(medico) medico.hidden = A.artic !== 'saude';
     if(!v || !videoReady()) return;
+    if(VIDEO_DEPOIMENTO_POSTER) v.poster = VIDEO_DEPOIMENTO_POSTER;
+    v.preload = 'metadata';
     if(v.getAttribute('src') !== VIDEO_DEPOIMENTO_URL) v.src = VIDEO_DEPOIMENTO_URL;
+    v.muted = true;
     var play = v.play();
-    if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){});
+    if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){ if(poster) poster.hidden = false; });
   }
   document.getElementById('formNome').addEventListener('submit', function(e){ e.preventDefault(); saveName(false); });
   document.getElementById('nomeSkip').addEventListener('click', function(){ saveName(true); });
@@ -707,11 +711,19 @@ footer a{color:var(--rose)}
   document.getElementById('telInput').addEventListener('change', function(){ this.value = maskPhone(this.value); });
   document.getElementById('depoSom').addEventListener('click', function(){
     var v = document.getElementById('depoVideo');
+    var poster = document.getElementById('depoPoster');
     if(!v) return;
-    v.muted = !v.muted;
-    this.textContent = v.muted ? 'Ativar som' : 'Tirar som';
-    this.setAttribute('aria-pressed', v.muted ? 'false' : 'true');
-    if(!v.muted){ var play = v.play(); if(play && play.catch) play.catch(function(){}); }
+    if(v.paused || v.muted){
+      v.muted = false;
+      var play = v.play();
+      if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){});
+      this.textContent = 'Tirar som';
+      this.setAttribute('aria-pressed', 'true');
+      return;
+    }
+    v.muted = true;
+    this.textContent = 'Ativar som';
+    this.setAttribute('aria-pressed', 'false');
   });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ show(hist.pop(), false); } });
 
