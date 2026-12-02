@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const PIXEL_ID = '2339481670178682';
 const GRAPH_URL = 'https://graph.facebook.com/v21.0/' + PIXEL_ID + '/events';
-const ALLOWED = { PageView: 1, ViewContent: 1, Lead: 1, ClickCheckout: 1 };
+const ALLOWED = { PageView: 1, ViewContent: 1, Lead: 1, ClickCheckout: 1, InitiateCheckout: 1, ExitIntentShown: 1 };
 
 function header(req, name) {
   const value = req.headers && req.headers[name];
@@ -161,7 +161,7 @@ function validCpfDigits(d) {
 
 function hashedUser(body) {
   const out = {};
-  if (!body || (body.event_name !== 'Lead' && body.event_name !== 'ClickCheckout')) return out;
+  if (!body || (body.event_name !== 'Lead' && body.event_name !== 'ClickCheckout' && body.event_name !== 'InitiateCheckout' && body.event_name !== 'ExitIntentShown')) return out;
   const fields = body.user_fields;
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return out;
   const phone = normPhone(fields.ph);

@@ -124,6 +124,35 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   h2{font-size:30px}
   body{background:radial-gradient(circle at 50% 0,#164445 0,#0E2A2B 55%)}
 }
+.exit{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,24,25,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.exit[hidden]{display:none}
+.exit-card{width:min(440px,100%);max-height:min(92dvh,760px);overflow:auto;background:var(--cream);color:var(--ink);border-radius:24px;padding:18px 16px 14px;position:relative;box-shadow:0 24px 70px rgba(0,0,0,.38);animation:exitPop .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes exitPop{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+.exit-x{position:absolute;top:8px;right:8px;width:42px;height:42px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:28px;line-height:1}
+.exit-x:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.exit-kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--coral2);font-weight:700}
+.exit-card h2{font-size:26px;line-height:1.12;margin:6px 36px 6px 0;color:var(--ink)}
+.exit-sub{font-size:16px;color:#28403F}
+.exit-card .ticks{margin-top:8px}
+.exit-card .ticks li{font-size:16px;color:#28403F;margin:6px 0}
+.exit-price{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px}
+.exit-old{font-size:18px;color:#8A7560;text-decoration:line-through}
+.exit-now{font-size:42px;line-height:.9;font-weight:700;color:var(--ink)}
+.exit-note{font-size:14px;color:#5E7270}
+.exit-clock{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:2px solid var(--coral);border-radius:14px;padding:10px 12px;margin-top:12px;font-size:15px;color:#28403F}
+.exit-clock span{flex:1}
+.exit-clock b{font-size:22px;color:var(--coral2);font-variant-numeric:tabular-nums}
+.exit-extra{margin-top:14px;border-top:1px solid #E3D7C1;padding-top:12px}
+.exit-extra h3{font-size:16px;color:var(--ink);margin-bottom:8px}
+.exit-bump{background:#FFF9EE;border:2px dashed #D5C6AB;border-radius:14px;padding:10px 12px;margin-top:8px}
+.exit-bump b{display:block;font-size:16px}
+.exit-bump span{color:var(--coral2);font-weight:700}
+.exit-bump p{font-size:14px;color:#28403F;margin-top:2px}
+.exit-card .cta{margin-top:12px}
+.exit-leave{display:block;width:100%;background:none;border:0;color:#6F8C89;text-decoration:underline;font-size:15px;margin-top:8px;padding:8px}
+.exit-guar{display:flex;gap:12px;align-items:center;margin-top:4px}
+.exit-guar p{font-size:14px;color:#28403F}
+@media (prefers-reduced-motion:reduce){.exit-card{animation:none}}
 </style>
 </head>
 <body>
@@ -467,6 +496,40 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   </footer>
 </div>
 
+<div class="exit" id="exitOffer" hidden role="dialog" aria-modal="true" aria-labelledby="exitTitle" aria-describedby="exitSub" tabindex="-1">
+  <div class="exit-card">
+    <button class="exit-x" id="exitClose" type="button" aria-label="Fechar">×</button>
+    <p class="exit-kicker">Mesmo plano, menor preço</p>
+    <h2 id="exitTitle">Espera. Antes de fechar essa aba…</h2>
+    <p class="exit-sub" id="exitSub">Você chegou até aqui porque quer voltar a treinar. Não deixa o preço ser a desculpa de hoje.</p>
+    <p class="exit-sub" style="margin-top:8px">O Retomada 14 completo sai por <b>R$ 19,90</b>, em vez de R$ 29,90. É o mesmo conteúdo. Pagamento único.</p>
+    <ul class="ticks">
+      <li>14 dias de treino em casa</li>
+      <li>12 minutos por dia</li>
+      <li>sem equipamento</li>
+      <li>app + guia em PDF</li>
+      <li>acesso imediato</li>
+    </ul>
+    <div class="exit-price">
+      <s class="exit-old">R$ 29,90</s>
+      <div class="exit-now">R$ 19,90</div>
+    </div>
+    <p class="exit-note">Sem assinatura. Sem renovação automática.</p>
+    <div class="exit-clock"><span id="exitClockLabel">Esta janela vale nesta sessão por</span><b id="exitClock">10:00</b></div>
+    <button class="cta" id="exitBuy" type="button">Quero o Retomada 14 por R$19,90</button>
+    <button class="exit-leave" id="exitLeave" type="button">não, prefiro sair</button>
+    <div class="exit-guar">
+      <div class="seal" aria-hidden="true"><b>7</b><span>DIAS</span></div>
+      <p>Garantia de 7 dias. Se não fizer sentido para você, peça o dinheiro de volta dentro do prazo.</p>
+    </div>
+    <div class="exit-extra">
+      <h3>Na tela de pagamento, se quiser</h3>
+      <div class="exit-bump"><b>Versão Baixo Impacto <span>+ R$ 12,90</span></b><p>Os mesmos 14 dias sem nenhum pulo, com opções mais leves.</p></div>
+      <div class="exit-bump"><b>Arrancada 5 Dias <span>+ R$ 9,90</span></b><p>Cinco treinos de 12 minutos para começar hoje, antes do dia 1.</p></div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
   function uuid(){
@@ -642,18 +705,35 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   });
   document.getElementById('bump1').addEventListener('change', updTotal);
   document.getElementById('bump2').addEventListener('change', updTotal);
-  document.getElementById('buy').addEventListener('click', function(){
-    var t = Math.round(updTotal() * 100) / 100;
-    track('ClickCheckout', {value:t, currency:'BRL'}, true, {user:userFields()});
-    var dest = new URL('https://pay.kiwify.com.br/x7088pe');
+
+  // Checkout do downsell de saída. Se esvaziar, cai no checkout de R$ 29,90.
+  var KIWIFY_DOWNSELL_URL = 'https://pay.kiwify.com.br/XJAulig';
+
+  function markCheckout(){
+    try { localStorage.setItem('r14_checkout_clicked', '1'); } catch (e) {}
+  }
+  function checkoutClicked(){
+    try { return localStorage.getItem('r14_checkout_clicked') === '1'; } catch (e) { return false; }
+  }
+  function withPrefill(base){
+    var dest = new URL(base);
     new URLSearchParams(location.search).forEach(function(v, k){ dest.searchParams.set(k, v); });
     if(A.nomeCompleto) dest.searchParams.set('name', A.nomeCompleto);
     if(A.phone) dest.searchParams.set('phone', A.phone);
     if(A.email) dest.searchParams.set('email', A.email);
     if(A.cpf) dest.searchParams.set('cpf', A.cpf);
     if(A.uf) dest.searchParams.set('region', 'br');
-    var href = dest.toString();
+    return dest.toString();
+  }
+  function goCheckout(base){
+    markCheckout();
+    var href = withPrefill(base);
     setTimeout(function(){ window.location.href = href; }, 300);
+  }
+  document.getElementById('buy').addEventListener('click', function(){
+    var t = Math.round(updTotal() * 100) / 100;
+    track('ClickCheckout', {value:t, currency:'BRL'}, true, {user:userFields()});
+    goCheckout('https://pay.kiwify.com.br/x7088pe');
   });
   function saveName(skip){
     var raw = skip ? '' : document.getElementById('nomeInput').value.trim().replace(/[<>&"]/g,'').replace(/\s+/g,' ').slice(0,80);
@@ -775,6 +855,122 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
   document.getElementById('cpfInput').addEventListener('input', function(){ this.value = maskCpf(this.value); document.getElementById('cpfErr').hidden = true; });
   document.getElementById('cpfInput').addEventListener('change', function(){ this.value = maskCpf(this.value); });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ show(hist.pop(), false); } });
+
+  var exitRoot = document.getElementById('exitOffer');
+  var exitOpen = false;
+  var exitArmed = false;
+  var exitIgnorePop = false;
+  var exitLeaving = false;
+  var exitTimer = 0;
+  var exitStarted = Date.now();
+  var exitLastFocus = null;
+
+  function exitSeen(){
+    try { return localStorage.getItem('r14_exit_shown') === '1'; } catch (e) { return false; }
+  }
+  function exitReady(){ return Date.now() - exitStarted >= 5000; }
+  function exitFocusables(){
+    return Array.prototype.filter.call(exitRoot.querySelectorAll('button, a[href], input, select, textarea'), function(el){
+      return !el.disabled && el.offsetParent !== null;
+    });
+  }
+  function paintExit(){
+    var n = nome();
+    document.getElementById('exitTitle').textContent = n ? ('Espera, '+n+'. Antes de fechar essa aba…') : 'Espera. Antes de fechar essa aba…';
+    var end = 0;
+    try { end = parseInt(sessionStorage.getItem('r14_exit_deadline'), 10) || 0; } catch (e) {}
+    if(!end){
+      end = Date.now() + 10 * 60 * 1000;
+      try { sessionStorage.setItem('r14_exit_deadline', String(end)); } catch (e2) {}
+    }
+    var left = Math.max(0, end - Date.now());
+    var m = Math.floor(left / 60000);
+    var s = Math.floor((left % 60000) / 1000);
+    document.getElementById('exitClock').textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    document.getElementById('exitClockLabel').textContent = left > 0
+      ? 'Esta janela vale nesta sessão por'
+      : 'O tempo desta janela acabou. O link de R$ 19,90 continua o mesmo.';
+  }
+  function closeExit(){
+    if(!exitOpen) return;
+    exitOpen = false;
+    exitRoot.hidden = true;
+    document.body.style.overflow = '';
+    var wrap = document.querySelector('.wrap');
+    if(wrap) wrap.removeAttribute('inert');
+    if(exitTimer){ clearInterval(exitTimer); exitTimer = 0; }
+    if(exitLastFocus && exitLastFocus.focus) exitLastFocus.focus();
+  }
+  function openExit(reason){
+    if(exitOpen || exitSeen() || checkoutClicked() || !exitReady()) return false;
+    try { localStorage.setItem('r14_exit_shown', '1'); } catch (e) {}
+    exitOpen = true;
+    paintExit();
+    exitLastFocus = document.activeElement;
+    exitRoot.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var wrap = document.querySelector('.wrap');
+    if(wrap) wrap.setAttribute('inert', '');
+    var closeBtn = document.getElementById('exitClose');
+    if(closeBtn) closeBtn.focus();
+    if(exitTimer) clearInterval(exitTimer);
+    exitTimer = setInterval(paintExit, 1000);
+    track('ExitIntentShown', {content_name:'downsell_exit', value:19.9, currency:'BRL'}, true, {user:userFields()});
+    if(reason !== 'back'){
+      if(exitArmed){
+        exitIgnorePop = true;
+        exitArmed = false;
+        history.back();
+      }
+    }
+    return true;
+  }
+  function armExit(){
+    if(exitArmed || exitOpen || exitLeaving || exitSeen() || checkoutClicked()) return;
+    try {
+      history.pushState({r14exit:1}, '', location.href);
+      exitArmed = true;
+    } catch (e) {}
+  }
+  document.getElementById('exitClose').addEventListener('click', closeExit);
+  document.getElementById('exitLeave').addEventListener('click', function(){
+    exitLeaving = true;
+    closeExit();
+    history.back();
+  });
+  document.getElementById('exitBuy').addEventListener('click', function(){
+    track('ClickCheckout', {content_name:'downsell_exit', value:19.9, currency:'BRL'}, true, {user:userFields()});
+    track('InitiateCheckout', {content_name:'downsell_exit', value:19.9, currency:'BRL'}, false, {user:userFields()});
+    var base = KIWIFY_DOWNSELL_URL || 'https://pay.kiwify.com.br/x7088pe';
+    goCheckout(base);
+  });
+  exitRoot.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ e.preventDefault(); closeExit(); return; }
+    if(e.key !== 'Tab') return;
+    var list = exitFocusables();
+    if(!list.length) return;
+    var first = list[0], last = list[list.length - 1];
+    if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+  });
+  document.documentElement.addEventListener('mouseout', function(e){
+    if(e.relatedTarget || e.toElement) return;
+    if(e.clientY > 0) return;
+    if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+    openExit('mouse');
+  });
+  var exitHid = false;
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden') exitHid = true;
+    else if(exitHid){ exitHid = false; openExit('tab'); }
+  });
+  window.addEventListener('popstate', function(){
+    if(exitIgnorePop){ exitIgnorePop = false; return; }
+    exitArmed = false;
+    if(exitLeaving) return;
+    openExit('back');
+  });
+  setTimeout(armExit, 5000);
 
   show('capa', false);
   track('PageView');
