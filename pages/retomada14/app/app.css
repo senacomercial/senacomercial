@@ -20,6 +20,18 @@ p{margin:0 0 12px}
 .ghost{display:block;width:100%;background:none;border:0;color:var(--mute);text-decoration:underline;margin-top:12px;padding:8px}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .tag{display:inline-block;background:var(--coral);color:#fff;border-radius:8px;padding:3px 8px;font-size:13px;font-weight:700}
+.fig{margin:0}
+.fig img{display:block;width:min(100%,280px);max-height:55vh;height:auto;border-radius:16px;background:#EADFCB}
+.timer-fig .fig img{max-height:55vh;width:auto;max-width:100%}
+.fig figcaption{margin-top:4px;font-size:12px;color:#6F8C89}
+.ex{margin:14px 0 0}
+.ex p{margin-top:8px}
+.lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.ex-opt{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:8px;min-width:0;height:100%}
+.ex-opt .fig{width:100%}
+.ex-opt .fig img{width:100%;max-width:none;max-height:none;aspect-ratio:3/4;object-fit:cover;height:auto}
+.ex-opt .fig figcaption{font-size:11px;line-height:1.2;margin-top:6px}
+.ex-opt span{display:block;padding:6px 2px 2px;font-size:15px;font-weight:700;line-height:1.25}
 .list{list-style:none;padding:0;margin:8px 0}
 .list li{padding:6px 0 6px 26px;position:relative}
 .list li::before{content:"✓";position:absolute;left:0;color:var(--coral);font-weight:700}

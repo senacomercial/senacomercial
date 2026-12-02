@@ -90,6 +90,13 @@
     var all = data.biblioteca && data.biblioteca.exercicios;
     return (all && all[id]) || { id: id, nome: id, execucao: [], cuidado: '', mais_facil: '', mais_dificil: '', unilateral: false, sem_pulo: false, grupo: '' };
   }
+  var FIGURAS = {"sentar_levantar":"sentar_levantar.webp","flexao_parede":"flexao_parede.webp","prancha_joelhos":"prancha_joelhos.webp","marcha_lugar":"marcha_lugar.webp","circulos_ombro":"circulos_ombro.webp","circulos_quadril":"circulos_quadril.webp","along_posterior":"along_posterior.webp","along_costas":"along_costas.webp","along_peito":"along_peito.webp","along_quadriceps":"along_quadriceps.webp","respiracao":"respiracao.webp","ponte_gluteo":"ponte_gluteo.webp","agachamento_livre":"agachamento_livre.webp","flexao_joelhos":"flexao_joelhos.webp","avanco_estatico":"avanco_estatico.webp","agachamento_pausa":"agachamento_pausa.webp","step_jack":"step_jack.webp","flexao_inclinada_baixa":"flexao_inclinada_baixa.webp","afundo_alternado":"afundo_alternado.webp","prancha":"prancha.webp","sentar_levantar_apoio":"sentar_levantar_apoio.webp","prancha_parede":"prancha_parede.webp","mini_agachamento_apoio":"mini_agachamento_apoio.webp","flexao_inclinada_alta":"flexao_inclinada_alta.webp","avanco_curto_apoio":"avanco_curto_apoio.webp","sentar_levantar_lento":"sentar_levantar_lento.webp","toque_para_tras":"toque_para_tras.webp","perdigueiro":"perdigueiro.webp","marcha_bracos":"marcha_bracos.webp","panturrilha":"panturrilha.webp","agachamento_sumo":"agachamento_sumo.webp","flexao_descida_lenta":"flexao_descida_lenta.webp","bom_dia_mochila":"bom_dia_mochila.webp","desenvolvimento_mochila":"desenvolvimento_mochila.webp","ponte_unilateral":"ponte_unilateral.webp","prancha_toque_ombro":"prancha_toque_ombro.webp","prancha_lateral_joelho":"prancha_lateral_joelho.webp","inseto_morto":"inseto_morto.webp","superman":"superman.webp","escalador_lento":"escalador_lento.webp","agachamento_parede":"agachamento_parede.webp","remada_mochila":"remada_mochila.webp"};
+  function figura(id) {
+    var file = FIGURAS[id];
+    if (!file) return '';
+    var nome = exercise(id).nome || '';
+    return '<figure class="fig"><img src="/public/retomada14/exercicios/' + file + '" alt="' + esc(nome ? ('Ilustração de ' + nome) : 'Ilustração do exercício') + '" width="800" height="1072" loading="lazy" decoding="async"><figcaption>Imagem ilustrativa</figcaption></figure>';
+  }
   function owned() { return true; }
   function dayRecord(pid) {
     if (!state.progress[pid]) state.progress[pid] = {};
@@ -273,16 +280,18 @@
     }
     var resolved = resolveDay(pid, dia);
     var circuito = (resolved.blocos || []).filter(function (b) { return b.tipo === 'circuito'; })[0];
-    var names = (circuito && circuito.exercicios || []).map(function (id) { return exercise(id).nome; });
+    var ids = (circuito && circuito.exercicios) || [];
     app().innerHTML = banner() +
       '<p class="brand">Retomada<b> 14</b></p>' +
       planSelect(pid) +
       '<p class="tag">Dia ' + resolved.dia + '</p>' +
       '<h1>' + esc(resolved.titulo) + '</h1>' +
       '<p>' + esc(resolved.mensagem) + '</p>' +
-      '<div class="card"><p><b>' + esc(resolved.minutos) + ' min</b></p><ul class="list">' +
-      names.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') +
-      '</ul></div>' +
+      '<div class="card"><p><b>' + esc(resolved.minutos) + ' min</b></p>' +
+      ids.map(function (id) {
+        return '<article class="ex">' + figura(id) + '<p>' + esc(exercise(id).nome) + '</p></article>';
+      }).join('') +
+      '</div>' +
       (state.profile.planoB ? '<p class="muted">Plano B em destaque: 5 minutos também contam.</p>' : '') +
       '<button class="cta" id="comecar" type="button">Começar ' + esc(resolved.minutos) + ':00</button>' +
       '<button class="cta alt" id="plano-b" type="button">Dia corrido (5 min)</button>' +
@@ -404,6 +413,7 @@
     var nextName = next ? exercise(next.ex).nome : 'fim do treino';
     app().innerHTML =
       '<p class="muted">' + esc(step.block) + (step.rounds ? ' · rodada ' + step.round + '/' + step.rounds : '') + '</p>' +
+      (step.kind === 'work' ? '<div class="timer-fig">' + figura(step.ex) + '</div>' : '') +
       '<h1 id="ex-nome">' + esc(step.kind === 'rest' ? 'Pausa' : ex.nome) + '</h1>' +
       (step.kind === 'rest' ? '<p>Próximo: ' + esc(nextName) + '</p>' : '') +
       '<div class="timer" id="tempo" aria-live="polite">0:00</div>' +
@@ -515,20 +525,19 @@
       return '<option' + (g === libraryFilter ? ' selected' : '') + '>' + esc(g) + '</option>';
     }).join('');
     var cards = list.map(function (ex) {
-      return '<button class="opt" type="button" data-ex="' + esc(ex.id) + '">' + esc(ex.nome) + '</button>';
+      return '<button class="opt ex-opt" type="button" data-ex="' + esc(ex.id) + '">' + figura(ex.id) + '<span>' + esc(ex.nome) + '</span></button>';
     }).join('');
     var sheet = '';
     if (openExercise && data.biblioteca.exercicios[openExercise]) {
       var ex = data.biblioteca.exercicios[openExercise];
-      sheet = '<div class="card"><h2>' + esc(ex.nome) + '</h2><p>' + (ex.execucao || []).map(esc).join('</p><p>') +
+      sheet = '<div class="card">' + figura(ex.id) + '<h2>' + esc(ex.nome) + '</h2><p>' + (ex.execucao || []).map(esc).join('</p><p>') +
         '</p><p><b>Cuidado.</b> ' + esc(ex.cuidado) + '</p><p><b>Mais fácil.</b> ' + esc(ex.mais_facil) +
         '</p><p><b>Mais difícil.</b> ' + esc(ex.mais_dificil) + '</p></div>';
     }
     app().innerHTML = banner() + '<h1>Biblioteca</h1>' +
       '<select class="field" id="grupo">' + options + '</select>' +
       '<label class="check"><input type="checkbox" id="sem-pulo"' + (onlyNoJump ? ' checked' : '') + '> Sem pulo</label>' +
-      cards + sheet +
-      '<p class="muted">Ilustração dos exercícios ainda não entrou. O passo a passo está no texto.</p>';
+      '<div class="lib-grid">' + cards + '</div>' + sheet;
     $('grupo').onchange = function () { libraryFilter = $('grupo').value; openExercise = ''; renderBiblioteca(); };
     $('sem-pulo').onchange = function () { onlyNoJump = $('sem-pulo').checked; renderBiblioteca(); };
     Array.prototype.forEach.call(app().querySelectorAll('[data-ex]'), function (btn) {
