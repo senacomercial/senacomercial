@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Método Renda Anônima</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Método Renda Anônima">
+  <link rel="canonical" href="https://senacomercial.com/mra/02">
+  <meta property="og:title" content="Método Renda Anônima">
+  <meta property="og:url" content="https://senacomercial.com/mra/02">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://e.trackplay.io" crossorigin>
+  <link rel="preconnect" href="https://secure.trackplay.io" crossorigin>
+  <link rel="dns-prefetch" href="https://e.trackplay.io">
+  <link rel="dns-prefetch" href="https://secure.trackplay.io">
+  <link rel="preload" href="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/4874a733-13ae-40dc-bf5c-5bdfba81b556.js" as="script">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Lato', Arial, sans-serif;
+      background: #fff;
+      color: #333;
+      -webkit-font-smoothing: antialiased;
+    }
+    .header { background: transparent; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 16px 16px 8px; }
+    .video-wrapper { width: 100%; max-width: 400px; margin: 0 auto; }
+    .tp-player {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      aspect-ratio: 9 / 16 !important;
+      margin: 0 auto;
+      background: #000;
+      overflow: hidden;
+    }
+    .cta-wrapper {
+      width: 100%;
+      max-width: 680px;
+      margin: 24px auto 0;
+      padding: 0 16px 32px;
+      text-align: center;
+      display: none;
+    }
+    .cta-wrapper.visible {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cta-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #189600;
+      color: #fff;
+      font-family: 'Montserrat', 'Lato', Arial, sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-decoration: none;
+      text-align: center;
+      line-height: 1.15;
+      padding: 18px 40px;
+      min-height: 64px;
+      border-radius: 6px;
+      width: 100%;
+      max-width: 600px;
+      position: relative;
+      overflow: hidden;
+      animation: pulse-green 2s infinite;
+    }
+    .cta-button:hover { transform: scale(1.02); }
+    .cta-text { position: relative; z-index: 1; width: 100%; }
+    .cta-button > span:not(.cta-text) { position: absolute; }
+    .cta-button span:nth-child(2) {
+      top: 0; left: 0; width: 100%; height: 2px;
+      background: linear-gradient(to left, rgba(43,8,8,0), #FFED00);
+      animation: animateTop 3s linear infinite;
+    }
+    .cta-button span:nth-child(3) {
+      top: 0; right: 0; height: 100%; width: 2px;
+      background: linear-gradient(to top, rgba(43,8,8,0), #FFED00);
+      animation: animateRight 2s linear -1s infinite;
+    }
+    .cta-button span:nth-child(4) {
+      bottom: 0; left: 0; width: 100%; height: 2px;
+      background: linear-gradient(to right, rgba(43,8,8,0), #FFED00);
+      animation: animateBottom 3s linear infinite;
+    }
+    .cta-button span:nth-child(5) {
+      top: 0; left: 0; height: 100%; width: 2px;
+      background: linear-gradient(to bottom, rgba(43,8,8,0), #FFED00);
+      animation: animateLeft 2s linear -1s infinite;
+    }
+    @keyframes pulse-green {
+      0% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(0, 255, 208, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(0, 255, 208, 0); }
+      100% { transform: scale(0.97); box-shadow: 0 0 0 0 rgba(0, 255, 208, 0); }
+    }
+    @keyframes animateTop { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    @keyframes animateRight { 0% { transform: translateY(100%); } 100% { transform: translateY(-100%); } }
+    @keyframes animateBottom { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    @keyframes animateLeft { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+    @media (max-width: 600px) {
+      .cta-button { font-size: 16px; padding: 16px 20px; letter-spacing: 0.4px; min-height: 58px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cta-button, .cta-button span { animation: none; }
+    }
+    .footer { background: #181818; padding: 28px 20px 20px; }
+    .footer-content { max-width: 800px; margin: 0 auto; text-align: center; }
+    .footer-text { color: #696969; font-size: 12px; line-height: 20px; }
+    .footer-text a { color: rgba(241, 241, 241, 0.45); text-decoration: none; }
+  </style>
+  <!-- Meta Pixel Code -->
+  <script>
+  !function(f,b,e,v,n,t,s)
+  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+  n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];
+  s.parentNode.insertBefore(t,s)}(window, document,'script',
+  'https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1009416902064386');
+  fbq('track', 'PageView');
+  </script>
+  <!-- End Meta Pixel Code -->
+  <!-- Google Tag Manager -->
+  <script>
+  (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  })(window,document,'script','dataLayer','GTM-K6ZJ277L');
+  </script>
+  <!-- End Google Tag Manager -->
+</head>
+<body>
+  <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1009416902064386&ev=PageView&noscript=1" alt=""></noscript>
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K6ZJ277L" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+  <div class="header">
+    <div class="container">
+      <div class="video-wrapper">
+        <div class="tp-player tp-4874a733-13ae-40dc-bf5c-5bdfba81b556 4874a733-13ae-40dc-bf5c-5bdfba81b556" style="position:relative;width:100%;aspect-ratio:9 / 16;margin:0 auto;background:#000;"></div>
+      </div>
+      <script src="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/4874a733-13ae-40dc-bf5c-5bdfba81b556.js" async></script>
+
+      <div class="cta-wrapper" id="cta-wrapper">
+        <a id="cta-button" class="cta-button" href="https://pay.kiwify.com.br/I8T6zFu?afid=wFI12l97&amp;affiliation_id=8e33dccf-5f39-469c-847a-3f64a71c5bd8&amp;catalog_product_id=393c7316-7d88-406e-ac0e-908cba6fbd6e&amp;utm_source=geniuz&amp;utm_medium=affiliate_page&amp;utm_campaign=metodo-renda-anonima-mra">
+          <span class="cta-text">Quero garantir meu acesso</span>
+          <span></span><span></span><span></span><span></span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-content">
+      <div class="footer-text">
+        <strong>Copyright &copy; 2026 | Todos os direitos reservados</strong><br>
+        <a href="/politica-de-privacidade">Política de Privacidade</a> · <a href="/termos-de-uso">Termos de Uso</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    /*
+      Player: TrackPlay, wrapper responsivo (não iframe).
+      Workspace f1f8798c-e121-4aad-8d75-75f8149d1e19
+      Vídeo 4874a733-13ae-40dc-bf5c-5bdfba81b556
+      O pitch deste vídeo não vem preenchido (pitch_time_options vazio).
+      O botão escuta trackplay:pitch-time-reached e, como garantia, o tempo
+      de reprodução do player (evento time / currentTime) a partir de 368s.
+    */
+    var PITCH_AT_SECONDS = 368;
+    var PIXEL_ID = '1009416902064386';
+    var STORAGE_KEY = 'mra-02-pitch';
+    var SESSION_KEY = 'mra-02-cta-revealed';
+    var CHECKOUT = 'https://pay.kiwify.com.br/I8T6zFu';
+    var CHECKOUT_FIXED = {
+      afid: 'wFI12l97',
+      affiliation_id: '8e33dccf-5f39-469c-847a-3f64a71c5bd8',
+      catalog_product_id: '393c7316-7d88-406e-ac0e-908cba6fbd6e',
+      utm_source: 'geniuz',
+      utm_medium: 'affiliate_page',
+      utm_campaign: 'metodo-renda-anonima-mra'
+    };
+    var PASS_THROUGH = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_placement', 'src', 'sck', 'fbclid'];
+
+    var revealed = false;
+    var revealSource = '';
+    var params = new URLSearchParams(window.location.search);
+
+    function finite(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value);
+      return null;
+    }
+
+    function checkoutHref() {
+      var url = new URL(CHECKOUT);
+      Object.keys(CHECKOUT_FIXED).forEach(function (key) {
+        url.searchParams.set(key, CHECKOUT_FIXED[key]);
+      });
+      PASS_THROUGH.forEach(function (key) {
+        var value = params.get(key);
+        if (value) url.searchParams.set(key, value);
+      });
+      return url.toString();
+    }
+
+    var trackplayPlayer = null;
+    var pendingTrackplay = [];
+
+    function playbackSeconds(player) {
+      if (!player) return null;
+      var video = player.videoElement;
+      var fromVideo = video ? finite(video.currentTime) : null;
+      if (fromVideo !== null) return fromVideo;
+      if (typeof player.getCurrentTime === 'function') {
+        try { return finite(player.getCurrentTime()); } catch (e) { return null; }
+      }
+      return null;
+    }
+
+    function eventSeconds(ev) {
+      if (!ev) return null;
+      var bag = ev.detail && typeof ev.detail === 'object' ? ev.detail : null;
+      var payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : null;
+      var sources = [bag, payload, ev];
+      for (var i = 0; i < sources.length; i += 1) {
+        var item = sources[i];
+        if (!item) continue;
+        var current = finite(item.currentTime);
+        if (current !== null) return current;
+        var time = finite(item.time);
+        if (time !== null) return time;
+        var actual = finite(item.actual_time);
+        if (actual !== null) return actual;
+      }
+      return null;
+    }
+
+    function trackplayEvent(name) {
+      try {
+        if (window.trackplay && typeof window.trackplay.track === 'function') {
+          window.trackplay.track(name, { pitch_s: PITCH_AT_SECONDS, page: 'mra/02' });
+          return;
+        }
+      } catch (e) {}
+      pendingTrackplay.push(name);
+    }
+
+    function flushTrackplay() {
+      if (!window.trackplay || typeof window.trackplay.track !== 'function') return;
+      var queued = pendingTrackplay.splice(0, pendingTrackplay.length);
+      queued.forEach(function (name) { trackplayEvent(name); });
+    }
+
+    function track(name) {
+      try {
+        if (typeof window.fbq === 'function') {
+          window.fbq('trackSingleCustom', PIXEL_ID, name, { pitch_s: PITCH_AT_SECONDS, page: 'mra/02' });
+        }
+      } catch (e) {}
+      try {
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: name, pitch_s: PITCH_AT_SECONDS, page: 'mra/02' });
+      } catch (e) {}
+      trackplayEvent(name);
+    }
+
+    function sessionAlreadySent() {
+      try { return window.sessionStorage.getItem(SESSION_KEY) === '1'; } catch (e) { return false; }
+    }
+
+    function markSessionSent() {
+      try { window.sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+    }
+
+    function revealCta(source) {
+      if (revealed) return;
+      var wrapper = document.getElementById('cta-wrapper');
+      if (!wrapper) return;
+      revealed = true;
+      revealSource = source || 'time';
+      wrapper.dataset.reveal = revealSource;
+      wrapper.classList.add('visible');
+      wrapper.style.display = 'flex';
+      try { window.localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+      if (!sessionAlreadySent()) {
+        markSessionSent();
+        track('cta_revealed');
+      }
+      var target = document.getElementById('cta-button') || wrapper;
+      if (typeof target.scrollIntoView !== 'function') return;
+      var rect = target.getBoundingClientRect();
+      var vh = window.innerHeight || 0;
+      if (vh && rect.top >= 0 && rect.bottom <= vh) return;
+      try {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+      } catch (e) {
+        target.scrollIntoView();
+      }
+    }
+
+    function restoreIfSeen() {
+      try {
+        if (window.localStorage.getItem(STORAGE_KEY) === '1') revealCta('storage');
+      } catch (e) {}
+    }
+
+    function reached(seconds, source) {
+      var t = finite(seconds);
+      if (t !== null && t >= PITCH_AT_SECONDS) revealCta(source);
+    }
+
+    function onPlayerTime(ev) {
+      reached(eventSeconds(ev), 'time');
+    }
+
+    function bindVideo(player) {
+      var video = player && player.videoElement;
+      if (!video || video.__mraTime) return;
+      video.__mraTime = true;
+      video.addEventListener('timeupdate', function () {
+        reached(video.currentTime, 'time');
+      });
+    }
+
+    function bindTrackPlay(player) {
+      if (!player || player.__mraBound) return;
+      player.__mraBound = true;
+      trackplayPlayer = player;
+      if (typeof player.on === 'function') {
+        player.on('time', onPlayerTime);
+        player.on('time-update', onPlayerTime);
+        player.on('timeupdate', onPlayerTime);
+        player.on('metadata', function () { bindVideo(player); });
+        player.on('ready', function () { bindVideo(player); });
+      }
+      bindVideo(player);
+      reached(playbackSeconds(player), 'time');
+    }
+
+    var button = document.getElementById('cta-button');
+    if (button) {
+      button.href = checkoutHref();
+      button.addEventListener('click', function () {
+        button.href = checkoutHref();
+        track('cta_click');
+      });
+    }
+
+    restoreIfSeen();
+
+    document.addEventListener('TrackPlayReady', function (event) {
+      var player = event && event.detail && event.detail.player;
+      bindTrackPlay(player);
+      window.setTimeout(function () {
+        bindVideo(player);
+        flushTrackplay();
+        reached(playbackSeconds(player), 'time');
+      }, 0);
+    });
+
+    document.addEventListener('trackplay:pitch-time-reached', function (event) {
+      var detail = (event && event.detail) || {};
+      var configured = finite(detail.time_seconds);
+      var actual = finite(detail.actual_time);
+      if (actual !== null && actual >= PITCH_AT_SECONDS) {
+        revealCta('pitch');
+        return;
+      }
+      if (configured !== null && configured >= PITCH_AT_SECONDS) revealCta('pitch');
+    });
+
+    window.setInterval(function () {
+      flushTrackplay();
+      if (trackplayPlayer) bindVideo(trackplayPlayer);
+      var t = playbackSeconds(trackplayPlayer);
+      if (t !== null && t >= PITCH_AT_SECONDS) revealCta('time');
+    }, 500);
+  })();
+  </script>
+
+  <script>
+  (function () {
+    var endpoint = 'https://www.geniuz.ai/api/affiliate-events/click';
+    var pageSlug = 'mra-02';
+    function buildPayload(href) {
+      try {
+        var url = new URL(href, window.location.href);
+        var affiliationId = (url.searchParams.get('affiliation_id') || '').trim();
+        var catalogProductId = (url.searchParams.get('catalog_product_id') || '').trim();
+        if (!affiliationId || !catalogProductId) return null;
+        return { affiliationId: affiliationId, catalogProductId: catalogProductId, slug: pageSlug, url: url.href };
+      } catch (e) { return null; }
+    }
+    function send(payload) {
+      var body = JSON.stringify(payload);
+      if (navigator.sendBeacon && navigator.sendBeacon(endpoint, body)) return;
+      if (!window.fetch) return;
+      window.fetch(endpoint, {
+        body: body,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        keepalive: true,
+        method: 'POST'
+      }).catch(function () {});
+    }
+    document.addEventListener('click', function (event) {
+      var target = event.target;
+      var element = target && target.nodeType === 1 ? target : target && target.parentElement;
+      var anchor = element && element.closest ? element.closest('a[href]') : null;
+      if (!anchor) return;
+      var payload = buildPayload(anchor.href || anchor.getAttribute('href'));
+      if (payload) send(payload);
+    }, true);
+  })();
+  </script>
+</body>
+</html>
