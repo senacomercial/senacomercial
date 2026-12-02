@@ -37,5 +37,5 @@ nav button{flex:1;background:none;border:0;color:var(--mute);padding:12px 4px 16
 nav button.on{color:var(--coral);font-weight:700}
 .sheet{background:var(--bg2);border-radius:16px;padding:14px;margin-top:10px}
 .check{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
-footer.note{margin-top:18px;font-size:12px;color:#6F8C89}
+footer.note{margin-top:18px;font-size:12px;color:#6F8C89}footer.note a{color:#EADFCB}
 .hidden{display:none}

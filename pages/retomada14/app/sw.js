@@ -1,4 +1,4 @@
-const CACHE = 'r14-app-v2';
+const CACHE = 'r14-app-v3';
 const SHELL = [
   '/pages/retomada14/app',
   '/pages/retomada14/app/',
@@ -8,6 +8,8 @@ const SHELL = [
   '/pages/retomada14/app/manifest.webmanifest',
   '/pages/retomada14/app/icon-192.png',
   '/pages/retomada14/app/icon-512.png',
+  '/pages/retomada14/app/instalar',
+  '/pages/retomada14/app/instalar/index.html',
   '/pages/retomada14/quizz1/fontes/Lora.ttf',
   '/pages/retomada14/app/content/comum.json',
   '/pages/retomada14/app/content/biblioteca.json',

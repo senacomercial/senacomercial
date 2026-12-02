@@ -90,10 +90,7 @@
     var all = data.biblioteca && data.biblioteca.exercicios;
     return (all && all[id]) || { id: id, nome: id, execucao: [], cuidado: '', mais_facil: '', mais_dificil: '', unilateral: false, sem_pulo: false, grupo: '' };
   }
-  function owned(id) {
-    if (state.preview) return true;
-    return state.products.indexOf(id) !== -1;
-  }
+  function owned() { return true; }
   function dayRecord(pid) {
     if (!state.progress[pid]) state.progress[pid] = {};
     return state.progress[pid];
@@ -156,10 +153,8 @@
     return steps;
   }
 
-  function banner() {
-    if (!state.preview) return '';
-    return '<div class="banner" id="previa">Prévia. Tudo liberado neste aparelho para você ver o app.</div>';
-  }
+  var PLANOS = ['retomada-14', 'baixo-impacto', 'arrancada-5', 'turbo-28', 'turbo-21'];
+  function banner() { return ''; }
   function setNav(name) {
     var nav = $('nav');
     nav.hidden = name === 'acesso' || name === 'onboarding' || name === 'treino' || name === 'checkin';
@@ -181,41 +176,18 @@
     else if (name === 'ajuda') renderAjuda();
   }
 
-  function renderAcesso() {
-    app().innerHTML = banner() +
-      '<p class="brand">Retomada<b> 14</b></p>' +
-      '<h1>Acesso</h1>' +
-      '<p>O app completo entra com o e-mail da compra. Sem senha.</p>' +
-      (state.preview
-        ? '<button class="cta" id="entrar-previa" type="button">Continuar na prévia</button><p class="muted">Nenhum e-mail é enviado neste modo.</p>'
-        : '<form id="form-acesso"><input class="field" id="acesso-email" type="email" name="email" autocomplete="email" placeholder="E-mail da compra" required><button class="cta" type="submit">Receber link de acesso</button><p class="muted" id="acesso-msg"></p></form>');
-    var go = $('entrar-previa');
-    if (go) go.onclick = function () {
-      try { sessionStorage.setItem('r14_previa_ok', '1'); } catch (e) {}
-      enterApp();
-    };
-    var form = $('form-acesso');
-    if (form) form.onsubmit = function (e) {
-      e.preventDefault();
-      var email = $('acesso-email').value.trim();
-      fetch('/api/app-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'request', email: email })
-      }).then(function (r) { return r.json(); }).then(function () {
-        $('acesso-msg').textContent = 'Se este e-mail tiver uma compra, o link chega em alguns minutos.';
-      }).catch(function () {
-        $('acesso-msg').textContent = 'Não foi possível pedir o link agora.';
-      });
-    };
-  }
   function enterApp() {
     var quiz = quizSaved();
-    if (!state.onboarded) {
-      applyQuiz(quiz);
+    var forced = PLANOS.indexOf(new URLSearchParams(location.search).get('plano') || '') !== -1;
+    applyQuiz(quiz);
+    if (!state.onboarded && (!forced || state.profile.saude)) {
       obStep = 0;
       show('onboarding');
       return;
+    }
+    if (!state.onboarded) {
+      state.onboarded = true;
+      saveState();
     }
     show('hoje');
   }
@@ -304,6 +276,7 @@
     var names = (circuito && circuito.exercicios || []).map(function (id) { return exercise(id).nome; });
     app().innerHTML = banner() +
       '<p class="brand">Retomada<b> 14</b></p>' +
+      planSelect(pid) +
       '<p class="tag">Dia ' + resolved.dia + '</p>' +
       '<h1>' + esc(resolved.titulo) + '</h1>' +
       '<p>' + esc(resolved.mensagem) + '</p>' +
@@ -314,7 +287,9 @@
       '<button class="cta" id="comecar" type="button">Começar ' + esc(resolved.minutos) + ':00</button>' +
       '<button class="cta alt" id="plano-b" type="button">Dia corrido (5 min)</button>' +
       '<button class="ghost" id="ajuda" type="button">Segurança e ajuda</button>' +
-      '<footer class="note">' + esc(data.comum.seguranca.rodape) + '</footer>';
+      '<a class="ghost" href="/pages/retomada14/app/instalar">Instalar no celular</a>' +
+      legalFooter();
+    $('plano-select').onchange = function () { choosePlan($('plano-select').value); };
     $('comecar').onclick = function () { startTimer(pid, resolved, false); };
     $('plano-b').onclick = function () { startTimer(pid, resolved, true); };
     $('ajuda').onclick = function () { show('ajuda'); };
@@ -567,22 +542,42 @@
     });
   }
 
+  function planSelect(current) {
+    return '<label class="muted" for="plano-select">Plano</label><select class="field" id="plano-select">' +
+      PLANOS.map(function (id) {
+        var plan = product(id);
+        if (!plan) return '';
+        return '<option value="' + id + '"' + (id === current ? ' selected' : '') + '>' + esc(plan.nome) + '</option>';
+      }).join('') + '</select>';
+  }
+  function choosePlan(id) {
+    if (PLANOS.indexOf(id) === -1 || !product(id)) return;
+    state.active = id;
+    saveState();
+    var url = new URL(location.href);
+    url.searchParams.set('plano', id);
+    history.replaceState(null, '', url.pathname + url.search);
+    show('hoje');
+  }
+  function legalFooter() {
+    var email = (data.comum && data.comum.suporte_email) || 'airton@senacomercial.com';
+    return '<footer class="note">' + esc(data.comum.seguranca.rodape) +
+      '<br>SENA EXPANSÃO COMERCIAL LTDA · CNPJ 62.543.744/0001-00 · <a href="/pages/retomada14/termos">Termos de Uso</a> · <a href="/pages/retomada14/privacidade">Política de Privacidade</a> · <a href="mailto:' + esc(email) + '">' + esc(email) + '</a></footer>';
+  }
   function renderPlanos() {
-    var order = ['arrancada-5', 'retomada-14', 'baixo-impacto', 'turbo-28', 'turbo-21'];
-    var cards = order.map(function (id) {
+    var cards = PLANOS.map(function (id) {
       var plan = product(id);
       if (!plan) return '';
-      var open = owned(id);
       return '<div class="card"><h2>' + esc(plan.nome) + '</h2><p>' + esc(plan.subtitulo || '') + '</p>' +
-        (open
-          ? '<button class="cta" type="button" data-ativar="' + id + '">' + (state.active === id ? 'Plano ativo' : 'Ativar') + '</button><p class="muted">Guia em revisão. O passo a passo está na biblioteca.</p>'
-          : '<p class="muted">Ainda não liberado nesta conta.</p>') +
-        '</div>';
+        '<button class="cta" type="button" data-ativar="' + id + '">' + (state.active === id ? 'Plano ativo' : 'Usar este plano') + '</button>' +
+        '<p class="muted">Guia em revisão. O passo a passo está na biblioteca.</p></div>';
     }).join('');
     app().innerHTML = banner() + '<h1>Meus planos</h1>' +
+      planSelect(state.active) +
       '<p class="muted">Sugestão: Arrancada, se você tiver, depois o Retomada 14 e então o Turbo.</p>' + cards;
+    if ($('plano-select')) $('plano-select').onchange = function () { choosePlan($('plano-select').value); };
     Array.prototype.forEach.call(app().querySelectorAll('[data-ativar]'), function (btn) {
-      btn.onclick = function () { state.active = btn.getAttribute('data-ativar'); saveState(); show('hoje'); };
+      btn.onclick = function () { choosePlan(btn.getAttribute('data-ativar')); };
     });
   }
 
@@ -598,7 +593,7 @@
       '<p>Dúvidas ou suporte: <a href="mailto:' + esc(data.comum.suporte_email || '') + '">' + esc(data.comum.suporte_email || '') + '</a></p>' +
       '<label class="check"><input type="checkbox" id="voz"' + (state.profile.voz ? ' checked' : '') + '> Falar o nome do exercício</label>' +
       '<button class="ghost" id="voltar-hoje" type="button">Voltar para hoje</button>' +
-      '<footer class="note">' + esc(seg.rodape) + '</footer>';
+      legalFooter();
     $('voz').onchange = function () { state.profile.voz = $('voz').checked; saveState(); };
     $('voltar-hoje').onclick = function () { show('hoje'); };
   }
@@ -607,43 +602,12 @@
     Promise.all(FILES.map(function (name) {
       return fetch(CONTENT + name + '.json').then(function (r) { return r.json(); }).then(function (json) { data[name] = json; });
     })).then(loadState).then(function () {
-      return fetch('/api/app-access').then(function (r) { return r.json(); }).catch(function () { return { preview: true }; });
-    }).then(function (access) {
-      state.preview = access.preview !== false;
-      var params = new URLSearchParams(location.search);
-      var token = params.get('token') || '';
-      if (!state.preview && token) {
-        return fetch('/api/app-access', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'redeem', token: token })
-        }).then(function (r) { return r.json(); }).then(function (json) {
-          if (json && json.ok) {
-            state.session = json.session || '';
-            state.products = json.products || [];
-            if (state.products.indexOf('retomada-14') !== -1) state.active = 'retomada-14';
-            else if (state.products.length) state.active = state.products[0];
-            saveState();
-          }
-        }).catch(function () {});
-      }
-      if (!state.preview && state.session) {
-        return fetch('/api/app-access', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'session', token: state.session })
-        }).then(function (r) { return r.json(); }).then(function (json) {
-          if (json && json.ok) state.products = json.products || [];
-          else state.session = '';
-          saveState();
-        }).catch(function () {});
-      }
-    }).then(function () {
-      var previaOk = false;
-      try { previaOk = sessionStorage.getItem('r14_previa_ok') === '1'; } catch (e) {}
-      if (!state.preview && !state.session) show('acesso');
-      else if (state.preview && !state.onboarded && !previaOk) show('acesso');
-      else enterApp();
+      var plano = new URLSearchParams(location.search).get('plano') || '';
+      if (PLANOS.indexOf(plano) !== -1) state.active = plano;
+      state.products = PLANOS.slice();
+      state.preview = false;
+      saveState();
+      enterApp();
       if ('serviceWorker' in navigator) {
         var script = '/pages/retomada14/app/sw.js';
         navigator.serviceWorker.register(script, { scope: '/pages/retomada14/app' }).catch(function () {
