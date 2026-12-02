@@ -619,6 +619,7 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     if(o){
       A[o.dataset.k]=o.dataset.v;
       if(!viewSent && cur==='barreira'){ viewSent = true; track('ViewContent', {content_name:'Retomada 14'}); }
+      persistQuiz();
       o.blur(); setTimeout(next, 120); return;
     }
     if(e.target.closest('[data-next]')){ next(); return; }
@@ -726,7 +727,17 @@ footer{margin-top:32px;font-size:12px;color:#6F8C89;line-height:1.5}
     };
     if(A.cpf) lead.cpf = A.cpf;
     if(A.uf) lead.uf = A.uf;
+    lead.quiz = {nivel:A.nivel||'', artic:A.artic||'', local:A.local||'', tempo:A.tempo||'', barreira:A.barreira||'', objetivo:A.objetivo||''};
+    persistQuiz();
     return lead;
+  }
+  function persistQuiz(){
+    try {
+      localStorage.setItem('r14_quiz', JSON.stringify({
+        nivel:A.nivel||'', artic:A.artic||'', local:A.local||'',
+        tempo:A.tempo||'', barreira:A.barreira||'', objetivo:A.objetivo||''
+      }));
+    } catch (e) {}
   }
   function savePhone(){
     var input = document.getElementById('telInput');
