@@ -87,6 +87,7 @@ body.is-capa main{padding-top:10px}
 body.is-capa .cta{margin-top:16px}
 body.is-capa h1{font-size:28px;margin-bottom:10px}
 @media (min-width:400px){body.is-capa h1{font-size:32px}}
+@media (max-width:479px){body.is-capa h1{min-height:calc(1.15em*3)}} /* reserva 3 linhas: a troca de fonte não empurra o botão */
 @media (min-width:900px){body.is-capa h1{font-size:40px}}
 .bridge{background:var(--bg2);border-radius:20px;padding:24px 20px;margin-top:6px}
 .stairs{display:flex;align-items:flex-end;gap:8px;height:110px;margin:6px 0 18px}
@@ -156,7 +157,7 @@ footer a{color:var(--rose)}
 }
 </style>
 </head>
-<body>
+<body class="is-capa">
 <div class="wrap">
   <header>
     <button class="back" id="back" type="button" aria-label="Voltar">‹ voltar</button>
