@@ -241,7 +241,7 @@
         '<input class="field" id="lembrete" type="time" name="reminder">' +
         '<button class="cta" id="ob-ok" type="button">Entendi, vamos ao treino</button>';
     }
-    app().innerHTML = html;
+    app().innerHTML = html + legalFooter();
     Array.prototype.forEach.call(app().querySelectorAll('[data-nivel]'), function (btn) {
       btn.onclick = function () {
         state.profile.degrau = btn.getAttribute('data-nivel') === 'semconst' ? 2 : 1;
@@ -275,7 +275,7 @@
     var pid = state.active;
     var dia = nextDay(pid);
     if (!dia) {
-      app().innerHTML = banner() + '<h1>Plano sem dias</h1>';
+      app().innerHTML = banner() + '<h1>Plano sem dias</h1>' + legalFooter();
       return;
     }
     var resolved = resolveDay(pid, dia);
@@ -506,7 +506,8 @@
       '<p>Sequência atual: <b>' + streak + '</b></p>' +
       '<p>Dias feitos: <b>' + done.length + '</b> de ' + days.length + '</p>' +
       '<div class="grid">' + squares + '</div>' +
-      '<p class="muted">O quadrado cheio é treino completo. A borda é Plano B. Faltou um dia? Não recomece. Siga do próximo dia não feito.</p>';
+      '<p class="muted">O quadrado cheio é treino completo. A borda é Plano B. Faltou um dia? Não recomece. Siga do próximo dia não feito.</p>' +
+      legalFooter();
   }
 
   function renderBiblioteca() {
@@ -537,7 +538,8 @@
     app().innerHTML = banner() + '<h1>Biblioteca</h1>' +
       '<select class="field" id="grupo">' + options + '</select>' +
       '<label class="check"><input type="checkbox" id="sem-pulo"' + (onlyNoJump ? ' checked' : '') + '> Sem pulo</label>' +
-      '<div class="lib-grid">' + cards + '</div>' + sheet;
+      '<div class="lib-grid">' + cards + '</div>' + sheet +
+      legalFooter();
     $('grupo').onchange = function () { libraryFilter = $('grupo').value; openExercise = ''; renderBiblioteca(); };
     $('sem-pulo').onchange = function () { onlyNoJump = $('sem-pulo').checked; renderBiblioteca(); };
     Array.prototype.forEach.call(app().querySelectorAll('[data-ex]'), function (btn) {
@@ -571,7 +573,7 @@
   function legalFooter() {
     var email = (data.comum && data.comum.suporte_email) || 'airton@senacomercial.com';
     return '<footer class="note">' + esc(data.comum.seguranca.rodape) +
-      '<br>SENA EXPANSÃO COMERCIAL LTDA · CNPJ 62.543.744/0001-00 · <a href="/pages/retomada14/termos">Termos de Uso</a> · <a href="/pages/retomada14/privacidade">Política de Privacidade</a> · <a href="mailto:' + esc(email) + '">' + esc(email) + '</a></footer>';
+      '<br>SENA EXPANSÃO COMERCIAL LTDA (Sena Comercial) · CNPJ 62.543.744/0001-00 · <a href="/pages/retomada14/termos">Termos de Uso</a> · <a href="/pages/retomada14/privacidade">Política de Privacidade</a> · <a href="mailto:' + esc(email) + '">' + esc(email) + '</a></footer>';
   }
   function renderPlanos() {
     var cards = PLANOS.map(function (id) {
@@ -583,7 +585,8 @@
     }).join('');
     app().innerHTML = banner() + '<h1>Meus planos</h1>' +
       planSelect(state.active) +
-      '<p class="muted">Sugestão: Arrancada, se você tiver, depois o Retomada 14 e então o Turbo.</p>' + cards;
+      '<p class="muted">Sugestão: Arrancada, se você tiver, depois o Retomada 14 e então o Turbo.</p>' + cards +
+      legalFooter();
     if ($('plano-select')) $('plano-select').onchange = function () { choosePlan($('plano-select').value); };
     Array.prototype.forEach.call(app().querySelectorAll('[data-ativar]'), function (btn) {
       btn.onclick = function () { choosePlan(btn.getAttribute('data-ativar')); };
