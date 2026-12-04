@@ -69,6 +69,12 @@ p{font-size:17px}
 .opt small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:2px}
 .cta{display:block;width:100%;background:var(--violet);color:#fff;border:0;border-radius:999px;padding:18px 20px;font-size:20px;font-weight:700;margin-top:22px;text-align:center;box-shadow:0 6px 0 var(--violet-deep)}
 .cta:active{transform:translateY(3px);box-shadow:0 3px 0 var(--violet-deep)}
+.next-pay{margin-top:16px;padding:14px 16px;border:1px dashed rgba(124,58,237,.35);border-radius:16px;font-size:15px}
+.next-pay .ticks{margin-top:6px}
+.buybar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(30,18,48,.96);display:none}
+.buybar.on{display:block}
+body.has-bar{padding-bottom:84px}
+.buybar .cta{margin:0;padding:14px 18px;font-size:18px;box-shadow:none}
 .ghost{display:block;width:100%;background:none;border:0;color:var(--mute);text-decoration:underline;font-size:16px;margin-top:16px;padding:8px}
 .card{background:var(--cream);color:var(--ink);border-radius:20px;padding:22px 20px;margin-top:16px}
 .card p{color:var(--ink-soft)}
@@ -172,7 +178,7 @@ footer a{color:var(--rose)}
   <section class="screen" data-id="capa">
     <h1>Quantas segundas-feiras você já <em class="c">começou</em> a treinar?</h1>
     <p class="lead capa-apoio">O quiz começa no botão abaixo. São 8 perguntas, cerca de 1 minuto.</p>
-    <button class="cta" id="start" data-next>Começar o quiz</button>
+    <button class="cta" id="start" data-next>Descobrir meu ponto de partida</button>
     <p class="small" style="text-align:center;margin-top:12px">Leva cerca de 1 minuto.</p>
     <p class="art-label" aria-hidden="true">Ilustração: 12 minutos no seu dia</p>
     <div class="cover-art" role="presentation" aria-hidden="true" aria-hidden="true">
@@ -303,6 +309,16 @@ footer a{color:var(--rose)}
     </div>
   </section>
 
+  <!-- COMPROMISSO · microcompromisso antes do resultado (não conta como pergunta) -->
+  <section class="screen" data-id="compromisso">
+    <h2 id="t-comp">Combinado: 12 minutos por dia, pelos próximos 14 dias?</h2>
+    <p class="small" id="m-comp">Não precisa ser perfeito. Dia corrido tem o Plano B de 5 minutos, e ele conta.</p>
+    <div class="opts">
+      <button class="opt" data-k="compromisso" data-v="sim"><span class="ic">✓</span><span>Combinado, eu consigo</span></button>
+      <button class="opt" data-k="compromisso" data-v="maioria"><span class="ic">≈</span><span>Na maioria dos dias, sim</span></button>
+    </div>
+  </section>
+
   <!-- 8 · NOME -->
   <section class="screen" data-id="nome" data-q="8">
     <h2>Seu nome completo</h2>
@@ -345,8 +361,9 @@ footer a{color:var(--rose)}
     <h1 id="r-titulo" style="margin-top:12px">Seu ponto de partida: Degrau 1</h1>
     <p class="lead" id="r-texto"></p>
     <div class="chips" id="r-chips"></div>
+    <p class="small" id="r-comp" hidden></p>
     <button class="cta" id="buyTop" type="button">Quero meu plano · R$ 29,90</button>
-    <p class="small" style="text-align:center;margin-top:10px">Pagamento único, sem assinatura. Garantia de 7 dias.</p>
+    <p class="small" style="text-align:center;margin-top:10px">Pagamento único (≈ R$ 2,14 por dia de treino), sem assinatura. Garantia de 7 dias.</p>
 
     <div class="card">
       <h3>Seus 3 primeiros dias</h3>
@@ -372,9 +389,18 @@ footer a{color:var(--rose)}
       </div>
       <p class="small" style="margin-top:8px">Imagem ilustrativa do app.</p>
       <div class="price"><b>R$ 29,90</b><span>pagamento único</span></div>
+      <p class="small" style="margin-top:4px">São 14 treinos: dá ≈ R$ 2,14 por dia. Você paga uma vez e o plano é seu.</p>
       <p style="margin-top:6px;font-weight:700">Sem assinatura. Sem renovação automática. Sem cobrança surpresa.</p>
       <p class="small" id="avisoSaude" hidden>Como você marcou gravidez, tratamento ou lesão, fale com seu médico antes de começar. Seu plano vem na versão sem pulos.</p>
       <button class="cta" id="buy">Quero meu plano</button>
+      <div class="next-pay">
+        <p><b>Na próxima tela (pagamento seguro da Kiwify):</b></p>
+        <ul class="ticks">
+          <li id="np-prefill">seus dados do quiz já vêm preenchidos</li>
+          <li>você coloca e-mail e CPF (a Kiwify pede); o acesso chega no e-mail</li>
+          <li>paga com Pix, cartão ou boleto</li>
+        </ul>
+      </div>
 
       <div class="guar">
         <div class="seal"><b>7</b><span>DIAS</span></div>
@@ -448,6 +474,7 @@ footer a{color:var(--rose)}
   </section>
 
   </main>
+  <div class="buybar" id="buyBarWrap" aria-hidden="true"><button class="cta" id="buyBar" type="button" tabindex="-1">Quero meu plano · R$ 29,90</button></div>
   <footer>
     Para maiores de 18 anos. Orientação geral, que não substitui médico ou profissional de Educação Física. Resultados variam de pessoa para pessoa. Pagamento único, sem renovação automática. Garantia de 7&nbsp;dias.<br>
     SENA EXPANSÃO COMERCIAL LTDA (Sena Comercial) · CNPJ 62.543.744/0001-00 · <a href="/pages/retomada14/termos">Termos de Uso</a> · <a href="/pages/retomada14/privacidade">Política de Privacidade</a> · <a href="mailto:airton@senacomercial.com">airton@senacomercial.com</a>
@@ -503,13 +530,15 @@ footer a{color:var(--rose)}
   var VIDEO_DEPOIMENTO_URL = '/pages/retomada14/depoimento/depoimento-web.mp4';
   var VIDEO_DEPOIMENTO_POSTER = '/pages/retomada14/depoimento/depoimento-poster.jpg';
   var VIDEO_DEPOIMENTO_LEGENDA = 'Como eu voltei a treinar em casa, no tempo que eu tinha.';
-  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','nome','telefone','montando','resultado'];
+  // Regra do projeto Retomada 14: sem depoimento. A tela fica no código, desligada; para religar, troque para true (decisão do SENA).
+  var MOSTRAR_DEPOIMENTO = false;
+  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','compromisso','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
   // eventos do Microsoft Clarity (só medição; não mexe no Pixel nem na CAPI)
   function cl(name){ try { if (window.clarity) window.clarity('event', name); } catch(e){} }
   var navBack = false;
-  var CLEV = {capa:'quiz_capa', barreira:'quiz_q1_barreira', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', depoimento:'quiz_depoimento', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
+  var CLEV = {capa:'quiz_capa', barreira:'quiz_q1_barreira', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', compromisso:'quiz_compromisso', depoimento:'quiz_depoimento', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
 
   function show(id, push){
     if(cur && push!==false) hist.push(cur);
@@ -518,12 +547,12 @@ footer a{color:var(--rose)}
     document.body.classList.toggle('is-capa', id==='capa');
     if (!navBack && CLEV[id]) cl(CLEV[id]);
     var s = screens[id], q = s.dataset.q ? +s.dataset.q : null;
-    var pre = {capa:0,ponte:3,depoimento:5,montando:8,telefone:8,menor:2};
+    var pre = {capa:0,ponte:3,depoimento:5,compromisso:7,montando:8,telefone:8,menor:2};
     var done = q!==null ? q-1 : (pre[id]!==undefined ? pre[id] : TOTALQ);
     var inQuiz = order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='depoimento';
     document.getElementById('progWrap').style.visibility = (id==='capa'||!inQuiz) ? 'hidden':'visible';
     document.getElementById('prog').style.width = Math.max(4, Math.round(done/TOTALQ*100))+'%';
-    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='depoimento' ? 'Depoimento' : ''));
+    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='depoimento' ? 'Depoimento' : (id==='compromisso' ? 'Quase lá' : '')));
     if(id==='depoimento') armVideo();
     else parkVideo();
     document.getElementById('back').classList.toggle('on', inQuiz && hist.length>0 && id!=='montando');
@@ -531,6 +560,7 @@ footer a{color:var(--rose)}
     personalize(id);
     if(id==='montando') runLoader();
     if(id==='resultado') buildResult();
+    if(typeof updBar==='function') updBar();
   }
 
   function next(){
@@ -538,7 +568,7 @@ footer a{color:var(--rose)}
     var i = order.indexOf(cur);
     var n = order[i+1];
     if(cur==='idade' && A.idade==='menor') n='menor';
-    if(cur==='artic' && videoReady()) n='depoimento';
+    if(cur==='artic' && MOSTRAR_DEPOIMENTO && videoReady()) n='depoimento';
     if(cur==='depoimento') n='local';
     show(n);
   }
@@ -595,6 +625,10 @@ footer a{color:var(--rose)}
       '<b>Dia 3 · 12 min.</b> '+d3extra+((A.tempo==='5'||A.tempo==='varia')?' Dia cheio? Faça o Plano B de 5 minutos.':'')
     ];
     document.getElementById('r-plan').innerHTML = plan.map(function(p){return '<div>'+p+'</div>';}).join('');
+    var rc = document.getElementById('r-comp');
+    if(rc){ rc.textContent = A.compromisso==='sim' ? 'Você combinou 12 minutos por dia. O plano abaixo foi feito para caber nesse combinado.' : (A.compromisso==='maioria' ? 'Você disse "na maioria dos dias". Por isso o plano tem o Plano B de 5 minutos, que conta como dia feito.' : ''); rc.hidden = !A.compromisso; }
+    var np = document.getElementById('np-prefill');
+    if(np) np.textContent = (A.nomeCompleto && A.phone) ? 'seu nome e WhatsApp já vêm preenchidos' : (A.nomeCompleto ? 'seu nome já vem preenchido' : 'você preenche nome e telefone');
     var avisoSaude = document.getElementById('avisoSaude');
     if(avisoSaude) avisoSaude.hidden = A.artic !== 'saude';
     if(!leadSent){ leadSent = true; track('Lead', {content_name:'Retomada 14 quiz'}, false, {user:userFields(), lead:leadPayload()}); }
@@ -645,9 +679,18 @@ footer a{color:var(--rose)}
     track('ClickCheckout', {value:29.9, currency:'BRL'}, true, {user:userFields()});
     goCheckout('https://pay.kiwify.com.br/x7088pe');
   }
-  ['buy','buyTop'].forEach(function(id){
+  var barWrap = document.getElementById('buyBarWrap');
+  function updBar(){
+    if(cur!=='resultado'){ barWrap.classList.remove('on'); document.body.classList.remove('has-bar'); return; }
+    var t = document.getElementById('buyTop').getBoundingClientRect(), o = document.getElementById('buy').getBoundingClientRect();
+    var mostrar = t.bottom < 0 && (o.top > innerHeight || o.bottom < 0);
+    barWrap.classList.toggle('on', mostrar); document.body.classList.toggle('has-bar', cur==='resultado'); barWrap.setAttribute('aria-hidden', mostrar ? 'false':'true');
+    document.getElementById('buyBar').tabIndex = mostrar ? 0 : -1;
+  }
+  window.addEventListener('scroll', updBar, {passive:true});
+  ['buy','buyTop','buyBar'].forEach(function(id){
     var b = document.getElementById(id);
-    var src = id==='buyTop' ? 'topo' : 'oferta';
+    var src = id==='buyTop' ? 'topo' : (id==='buyBar' ? 'barra' : 'oferta');
     b.addEventListener('pointerdown', function(){ clCheckout(src); });
     b.addEventListener('click', function(){ onBuy(src); });
   });
