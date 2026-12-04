@@ -9,59 +9,78 @@
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 fbq('init','2339481670178682');
 </script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/plusjakartasans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script type="text/javascript">
+    (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+    })(window, document, "clarity", "script", "zn2iimkvz4");
+</script>
 <style>
-@font-face{font-family:'Lora';src:url('/pages/retomada14/quizz1/fontes/Lora.ttf') format('truetype');font-weight:400 700;font-display:swap}
-:root{--bg:#0E2A2B;--bg2:#143C3D;--deep:#0A2021;--coral:#FF6B3D;--coral2:#E4552B;--cream:#F6EFE3;--mute:#8FA9A6;--ink:#0E2A2B}
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:500 700;font-display:swap;src:url(/assets/fonts/fraunces-latin.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/assets/fonts/plusjakartasans-latin.woff2) format('woff2')}
+:root{--bg:#241433;--bg2:#342050;--deep:#1A0E28;--violet:#6D28D9;--violet-deep:#4C1D95;--rose:#E7B7A8;--rose-ink:#9A5346;--lilac:#F6F1FB;--ink:#2A1838;--ink-soft:#4E3D62;--cream:#F6F1FB;--lead:#E6D9F2;--mute:#D2C0E4;--line-light:#D9CCE8;--serif:'Fraunces',Georgia,serif;--sans:'Plus Jakarta Sans',system-ui,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{background:var(--bg);color:var(--cream);font-family:'Lora',Georgia,'Times New Roman',serif;-webkit-font-smoothing:antialiased;line-height:1.45}
-button{font-family:inherit;cursor:pointer}
+body{background:var(--bg);color:var(--cream);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
+h1,h2,.brand,.price b{font-family:var(--serif)}
 .wrap{max-width:560px;margin:0 auto;padding:22px 20px 40px;min-height:100vh}
 .brand{font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:15px;text-align:center}
-.brand b{color:var(--coral)}
-h1{font-size:32px;line-height:1.15;font-weight:700;margin:18px 0 12px}
-h2{font-size:26px;line-height:1.2;font-weight:700;margin-bottom:8px}
+.brand b{color:var(--rose)}
+.ok{display:flex;gap:10px;align-items:center;background:var(--deep);border:1px solid #5C4180;border-radius:14px;padding:12px 14px;margin-top:18px;font-size:15px;color:var(--lead)}
+.ok i{flex:0 0 26px;height:26px;border-radius:50%;background:#2F8F5B;color:#fff;font-style:normal;display:flex;align-items:center;justify-content:center;font-weight:700}
+h1{font-size:30px;line-height:1.15;font-weight:700;margin:20px 0 12px}
+h2{font-size:25px;line-height:1.2;font-weight:700;margin-bottom:8px}
 p{font-size:17px}
-.lead{color:#D9E3E1;margin-bottom:14px}
-.card{background:var(--cream);color:var(--ink);border-radius:20px;padding:22px 20px;margin-top:8px}
+.lead{color:var(--lead);margin-bottom:14px}
+.card{background:var(--lilac);color:var(--ink);border-radius:20px;padding:22px 20px;margin-top:10px}
+.card p{color:var(--ink-soft)}
 .ticks{list-style:none;margin:14px 0 4px}
-.ticks li{position:relative;padding-left:30px;margin:10px 0;font-size:17px}
-.ticks li::before{content:"✓";position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--coral);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:700}
-.price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.ticks li{position:relative;padding-left:30px;margin:10px 0;font-size:16px}
+.ticks li::before{content:"✓";position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:var(--violet);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:14px 0 6px}
+.weeks div{background:#fff;border:1px solid var(--line-light);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;color:var(--ink-soft)}
+.weeks b{display:block;font-family:var(--serif);font-size:20px;color:var(--ink)}
+.price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 0 2px}
 .price b{font-size:44px;line-height:1}
-.price span{font-size:15px;color:#5E7270}
-.tag{display:inline-block;background:var(--coral);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
-.ghost{display:block;width:100%;background:none;border:0;color:#5E7270;text-decoration:underline;font-size:16px;margin-top:14px;padding:8px}
-.warn{background:#3A2A1E;border:1px solid #7A4A2E;color:#FFE3D2;border-radius:14px;padding:14px 16px;font-size:15px;margin-top:18px}
-footer{margin-top:22px;font-size:12px;color:#6F8C89;line-height:1.5}footer a{color:#EADFCB}
-#kiwify-upsell-T8hnxps{margin-top:8px}
-[hidden]{display:none!important}
-@media (min-width:900px){
-  .wrap{max-width:620px;padding-top:32px}
-  h1{font-size:40px}
-  body{background:radial-gradient(circle at 50% 0,#164445 0,#0E2A2B 55%)}
-}
+.price span{font-size:15px;color:var(--ink-soft)}
+.small{font-size:14px;color:var(--ink-soft)}
+.tag{display:inline-block;background:var(--violet);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:700;letter-spacing:.04em}
+.ghost{display:block;width:100%;background:none;border:0;color:var(--ink-soft);text-decoration:underline;font-size:16px;margin-top:14px;padding:8px;font-family:inherit;cursor:pointer}
+.warn{background:var(--deep);border:1px solid #5C4180;color:var(--lead);border-radius:14px;padding:14px 16px;font-size:15px;margin-top:18px}
+footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a{color:var(--rose)}
+[id^=kiwify-upsell-]{margin-top:8px;padding:0}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="brand">Retomada<b> 14</b></div>
   <div id="oferta">
-    <h1>Seu Retomada 14 continua garantido.</h1>
-    <p class="lead">O acesso chega no seu e-mail. Se 28 dias parece longo agora, o Turbo 21 segue a mesma lógica por mais três semanas.</p>
+    <div class="ok"><i>✓</i><span>Seu Retomada 14 continua garantido. Nada mudou na sua compra.</span></div>
+    <h1>Se 28 dias parece muito agora</h1>
+    <p class="lead">O Turbo 21 é a mesma continuação, em três semanas.</p>
     <div class="card">
       <span class="tag">VERSÃO MENOR</span>
       <h2 style="margin-top:12px">Turbo 21 Dias</h2>
       <ul class="ticks">
-        <li>21 dias de treino em casa, de 12 a 15 minutos</li>
-        <li>a continuação natural do Retomada 14, com progressão maior</li>
-        <li>pagamento único, sem assinatura e sem renovação</li>
+        <li>21 dias: 18 treinos e 3 check-ins de fim de semana</li>
+        <li>6 treinos diferentes</li>
+        <li>de 12 para 15 minutos ao longo das três semanas</li>
+        <li>no mesmo app do Retomada 14, com check-in e cronômetro, e em PDF</li>
       </ul>
+      <div class="weeks" aria-label="Duração do treino por semana">
+        <div><b>12′</b>semana 1</div><div><b>14′</b>semana 2</div><div><b>15′</b>semana 3</div>
+      </div>
       <div class="price"><b>R$ 37,90</b><span>pagamento único</span></div>
-      <div id="kiwify-upsell-T8hnxps" data-upsell-url="/pages/retomada14/app?plano=turbo-21" data-downsell-url="" style="--kiwify-upsell-accept-bg:#FF6B3D;--kiwify-upsell-accept-color:#FFFFFF;--kiwify-upsell-font:Lora,Georgia,serif">
-        <button id="kiwify-upsell-trigger-T8hnxps" type="button">Sim, eu aceito essa oferta especial!</button>
+      <p class="small">≈ R$ 1,80 por dia do plano. Sem assinatura e sem renovação. Garantia de 7 dias.</p>
+      <div id="kiwify-upsell-T8hnxps" data-upsell-url="/pages/retomada14/app?plano=turbo-21" data-downsell-url="" style="--kiwify-upsell-accept-bg:#6D28D9;--kiwify-upsell-accept-color:#FFFFFF;--kiwify-upsell-font:'Plus Jakarta Sans',system-ui,sans-serif">
+        <button id="kiwify-upsell-trigger-T8hnxps" type="button">Sim, quero o Turbo 21 por R$ 37,90</button>
       </div>
       <button class="ghost" id="recusar" type="button">Não, obrigado</button>
+      <p class="small" style="margin-top:8px">Compra separada de R$ 37,90, feita pela Kiwify com os dados do seu pagamento.</p>
     </div>
   </div>
 
@@ -75,7 +94,8 @@ footer{margin-top:22px;font-size:12px;color:#6F8C89;line-height:1.5}footer a{col
 </div>
 <script src="https://snippets.kiwify.com/upsell-v2/upsell.min.js"></script>
 <style id="upsell-skin">
-[id^=kiwify-upsell-trigger]{border-radius:999px!important;font-family:Lora,Georgia,serif!important;box-shadow:0 6px 0 #B9441F!important;padding:18px 20px!important}
+[id^=kiwify-upsell-trigger]{border-radius:999px!important;font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;font-weight:700!important;box-shadow:0 6px 0 #4C1D95!important;padding:18px 20px!important}
+[id^=kiwify-upsell-cancel-trigger]{font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;margin-top:14px!important}
 </style>
 <script>
 (function(){
@@ -86,6 +106,14 @@ footer{margin-top:22px;font-size:12px;color:#6F8C89;line-height:1.5}footer a{col
     document.getElementById('confirmado').hidden = false;
     window.scrollTo(0, 0);
   });
+
+  // Clarity: só medição da oferta pós-compra (não mexe no Pixel nem na CAPI)
+  function cl(n){ try { if (window.clarity) window.clarity('event', n); } catch(e){} }
+  cl('upsell_turbo21_ver');
+  document.addEventListener('click', function(e){
+    if (e.target.closest('[id^=kiwify-upsell-trigger]')) cl('upsell_turbo21_sim');
+    if (e.target.closest('[id^=kiwify-upsell-cancel-trigger]') || e.target.closest('#recusar')) cl('upsell_turbo21_nao');
+  }, true);
   function uuid(){
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){
