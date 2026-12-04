@@ -322,6 +322,7 @@ footer a{color:var(--rose)}
       <input class="field" id="telInput" type="tel" name="tel" autocomplete="tel-national" inputmode="tel" maxlength="24" placeholder="(11) 99999-9999" aria-describedby="telErr">
       <p class="err" id="telErr" hidden>Digite um DDD e um número válido.</p>
       <button class="cta" id="telBtn" type="submit">Continuar</button>
+      <button class="ghost" id="telSkip" type="button">Prefiro não informar agora</button>
       <p class="small" style="margin-top:14px">Ao continuar você aceita receber mensagens sobre o seu plano. Pode sair quando quiser.</p>
     </form>
   </section>
@@ -344,6 +345,8 @@ footer a{color:var(--rose)}
     <h1 id="r-titulo" style="margin-top:12px">Seu ponto de partida: Degrau 1</h1>
     <p class="lead" id="r-texto"></p>
     <div class="chips" id="r-chips"></div>
+    <button class="cta" id="buyTop" type="button">Quero meu plano · R$ 29,90</button>
+    <p class="small" style="text-align:center;margin-top:10px">Pagamento único, sem assinatura. Garantia de 7 dias.</p>
 
     <div class="card">
       <h3>Seus 3 primeiros dias</h3>
@@ -567,8 +570,8 @@ footer a{color:var(--rose)}
       v+=4; if(v>100)v=100;
       bar.style.width=v+'%'; pct.textContent=v+'%';
       li.forEach(function(l,i){ if(v>=(i+1)*25) l.classList.add('ok'); });
-      if(v>=100){ clearInterval(t); setTimeout(function(){ show('resultado', false); }, 450); }
-    }, 90);
+      if(v>=100){ clearInterval(t); setTimeout(function(){ show('resultado', false); }, 300); }
+    }, 55);
   }
 
   function buildResult(){
@@ -634,10 +637,19 @@ footer a{color:var(--rose)}
     var href = withPrefill(base);
     setTimeout(function(){ window.location.href = href; }, 300);
   }
-  document.getElementById('buy').addEventListener('click', function(){
-    cl('quiz_checkout_click');
+  // o evento do Clarity sai já no toque (pointerdown), antes do clique, para ter mais tempo de envio antes de sair da página
+  var clCheckoutSent = false;
+  function clCheckout(src){ if(clCheckoutSent) return; clCheckoutSent = true; cl('quiz_checkout_click'); if(src) cl('quiz_checkout_click_'+src); }
+  function onBuy(src){
+    clCheckout(src);
     track('ClickCheckout', {value:29.9, currency:'BRL'}, true, {user:userFields()});
     goCheckout('https://pay.kiwify.com.br/x7088pe');
+  }
+  ['buy','buyTop'].forEach(function(id){
+    var b = document.getElementById(id);
+    var src = id==='buyTop' ? 'topo' : 'oferta';
+    b.addEventListener('pointerdown', function(){ clCheckout(src); });
+    b.addEventListener('click', function(){ onBuy(src); });
   });
   function saveName(skip){
     var raw = skip ? '' : document.getElementById('nomeInput').value.trim().replace(/[<>&"]/g,'').replace(/\s+/g,' ').slice(0,80);
@@ -738,6 +750,7 @@ footer a{color:var(--rose)}
   }
   document.getElementById('formNome').addEventListener('submit', function(e){ e.preventDefault(); saveName(false); });
   document.getElementById('nomeSkip').addEventListener('click', function(){ saveName(true); });
+  document.getElementById('telSkip').addEventListener('click', function(){ A.phone = ''; document.getElementById('telErr').hidden = true; cl('quiz_telefone_pulou'); show('montando'); });
   document.getElementById('formTel').addEventListener('submit', function(e){ e.preventDefault(); savePhone(); });
   document.getElementById('telInput').addEventListener('input', function(){ this.value = maskPhone(this.value); document.getElementById('telErr').hidden = true; });
   document.getElementById('telInput').addEventListener('change', function(){ this.value = maskPhone(this.value); });
