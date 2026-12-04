@@ -53,6 +53,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;mi
 main{flex:1;padding-top:18px}
 .screen{display:none;animation:in .3s ease}
 .screen.on{display:block}
+/* primeira tela visível por padrão: aparece mesmo se o JS falhar. Quando o JS roda (body.rt), só a tela ativa fica à mostra. */
+.screen.first{display:block;animation:none}
+body.rt .screen.first:not(.on){display:none}
 @keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 h1{font-size:32px;line-height:1.15;font-weight:700;margin-bottom:14px}
 h2{font-size:26px;line-height:1.2;font-weight:700;margin-bottom:10px}
@@ -82,19 +85,25 @@ body.has-bar{padding-bottom:84px}
 .ticks{list-style:none;margin:14px 0 4px}
 .ticks li{position:relative;padding-left:30px;margin:10px 0;font-size:17px}
 .ticks li::before{content:"✓";position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--coral);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:700}
-.cover-art{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0 0 20px;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:default}
-.cover-art span{height:18px;border-radius:6px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mute);font-weight:700;pointer-events:none}
-.cover-art span.d{background:var(--coral);color:#fff}
-.cover-art span.x{background:var(--deep);color:var(--mute);text-decoration:line-through}
-.art-label{font-size:12px;color:var(--mute);letter-spacing:.03em;margin:26px 0 8px;text-align:center}
-.capa-apoio{margin-bottom:0;font-size:16px}
-body.is-capa .prog,body.is-capa .step{display:none}
-body.is-capa main{padding-top:10px}
-body.is-capa .cta{margin-top:16px}
-body.is-capa h1{font-size:28px;margin-bottom:10px}
-@media (min-width:400px){body.is-capa h1{font-size:32px}}
-@media (max-width:479px){body.is-capa h1{min-height:calc(1.15em*3)}} /* reserva 3 linhas: a troca de fonte não empurra o botão */
-@media (min-width:900px){body.is-capa h1{font-size:40px}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.promessa{font-family:var(--serif);font-weight:700;font-size:clamp(19px,6.3vw,25px);line-height:1.18;margin-bottom:6px}
+.promessa span{display:block}
+.promessa .l2{color:var(--rose)}
+.promessa-sub{font-size:15px;line-height:1.4;color:var(--lead);margin-bottom:12px}
+.dia1{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.dia1 img{display:block;width:100%;height:auto;aspect-ratio:176/150;object-fit:cover;border-radius:10px;background:var(--deep)}
+.dia1-leg{font-size:12px;color:var(--mute);margin:-6px 0 12px;letter-spacing:.02em}
+.q1-title{font-size:21px;line-height:1.2;margin-bottom:0}
+.first .opts{margin-top:12px;gap:10px}
+.first .opt{min-height:56px;padding:11px 14px;font-size:17px}
+.first-apoio{margin-top:26px}
+body.is-first .prog,body.is-first .step{display:none}
+body.is-first main{padding-top:8px}
+body.is-first header{min-height:30px}
+body.is-first .wrap{padding-top:12px}
+@media (max-height:600px){.dia1{margin-bottom:8px}.dia1 img{aspect-ratio:176/140;object-position:50% 45%}.dia1-leg{display:none}.promessa-sub{margin-bottom:8px}.first .opts{gap:8px}.first .opt{min-height:52px;padding:9px 14px}}
+@media (max-width:340px){.first .opt{gap:11px;padding:9px 12px;font-size:16px}.first .opt .ic{flex-basis:34px;height:34px;font-size:18px}}
+@media (min-width:900px){body.is-first .promessa{font-size:32px}.q1-title{font-size:26px}}
 .bridge{background:var(--bg2);border-radius:20px;padding:24px 20px;margin-top:6px}
 .stairs{display:flex;align-items:flex-end;gap:8px;height:110px;margin:6px 0 18px}
 .stairs i{flex:1;background:var(--coral);border-radius:8px 8px 0 0;opacity:.35}
@@ -163,7 +172,7 @@ footer a{color:var(--rose)}
 }
 </style>
 </head>
-<body class="is-capa">
+<body class="is-first">
 <div class="wrap">
   <header>
     <button class="back" id="back" type="button" aria-label="Voltar">‹ voltar</button>
@@ -174,36 +183,31 @@ footer a{color:var(--rose)}
   <div class="step" id="step"></div>
   <main id="app">
 
-  <!-- 0 · CAPA -->
-  <section class="screen" data-id="capa">
-    <h1>Quantas segundas-feiras você já <em class="c">começou</em> a treinar?</h1>
-    <p class="lead capa-apoio">O quiz começa no botão abaixo. São 8 perguntas, cerca de 1 minuto.</p>
-    <button class="cta" id="start" data-next>Descobrir meu ponto de partida</button>
-    <p class="small" style="text-align:center;margin-top:12px">Leva cerca de 1 minuto.</p>
-    <p class="art-label" aria-hidden="true">Ilustração: 12 minutos no seu dia</p>
-    <div class="cover-art" role="presentation" aria-hidden="true" aria-hidden="true">
-      <span class="x">S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span>
-      <span class="x">S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span><span>D</span>
-      <span class="d">12′</span><span class="d">12′</span><span class="d">12′</span><span class="d">12′</span><span class="d">12′</span><span>S</span><span>D</span>
+  <!-- 1 · BARREIRA = PRIMEIRA TELA (sem capa: a promessa e a pergunta 1 já aparecem juntas) -->
+  <section class="screen first on" data-id="barreira" data-q="1">
+    <h1 class="promessa"><span>Plano de treino em casa</span><span class="sr"> · </span><span class="l2">14 dias · 12 min por dia</span></h1>
+    <p class="promessa-sub">Faça o teste de cerca de 1 minuto e veja o seu ponto de partida.</p>
+    <div class="dia1" aria-hidden="true">
+      <img src="/pages/retomada14/quizz1/img/dia1-sentar_levantar.webp" width="176" height="150" alt="" decoding="async">
+      <img src="/pages/retomada14/quizz1/img/dia1-flexao_parede.webp" width="176" height="150" alt="" decoding="async">
+      <img src="/pages/retomada14/quizz1/img/dia1-ponte_gluteo.webp" width="176" height="150" alt="" decoding="async">
+      <img src="/pages/retomada14/quizz1/img/dia1-prancha_joelhos.webp" width="176" height="150" alt="" decoding="async">
     </div>
-    <p class="lead">No fim você recebe:</p>
-    <ul class="ticks">
-      <li>o seu ponto de partida no treino em casa</li>
-      <li>uma prévia dos seus 3 primeiros dias, de 12 minutos</li>
-      <li>o ajuste certo para o seu tempo e o seu corpo</li>
-    </ul>
-  </section>
-
-  <!-- 1 · BARREIRA -->
-  <section class="screen" data-id="barreira" data-q="1">
-    <h2>O que mais atrapalha você a treinar hoje?</h2>
-    <p class="small">Escolha a que mais parece com você.</p>
+    <p class="dia1-leg" aria-hidden="true">Exercícios do Dia 1 do plano, sem equipamento.</p>
+    <h2 class="q1-title">O que mais atrapalha você a treinar hoje?</h2>
     <div class="opts">
       <button class="opt" data-k="barreira" data-v="tempo"><span class="ic">⏱</span><span>Falta de tempo</span></button>
       <button class="opt" data-k="barreira" data-v="comeco"><span class="ic">🧭</span><span>Não sei por onde começar</span></button>
       <button class="opt" data-k="barreira" data-v="constancia"><span class="ic">🔁</span><span>Começo e paro de novo</span></button>
       <button class="opt" data-k="barreira" data-v="academia"><span class="ic">🏠</span><span>Academia não é pra mim</span></button>
     </div>
+    <noscript><p class="warn">Este quiz precisa do JavaScript do navegador. Se não conseguir ativar, escreva para airton@senacomercial.com.</p></noscript>
+    <p class="lead first-apoio">No fim você recebe:</p>
+    <ul class="ticks">
+      <li>o seu ponto de partida no treino em casa</li>
+      <li>uma prévia dos seus 3 primeiros dias, de 12 minutos</li>
+      <li>o ajuste certo para o seu tempo e o seu corpo</li>
+    </ul>
   </section>
 
   <!-- 2 · IDADE -->
@@ -223,7 +227,7 @@ footer a{color:var(--rose)}
   <section class="screen" data-id="menor">
     <h2>Este plano é para maiores de 18 anos</h2>
     <p class="lead">Obrigado por responder. Para quem tem menos de 18, o melhor caminho é treinar com orientação de um professor de Educação Física e com a família por perto.</p>
-    <button class="ghost" data-goto="capa">Voltar ao início</button>
+    <button class="ghost" data-goto="barreira">Voltar ao início</button>
   </section>
 
   <!-- 3 · TEMPO -->
@@ -470,7 +474,7 @@ footer a{color:var(--rose)}
       <p class="small" id="o-itens"></p>
       <p class="small" style="margin-top:10px">Dúvidas ou suporte: <a href="mailto:airton@senacomercial.com">airton@senacomercial.com</a></p>
     </div>
-    <button class="ghost" data-goto="capa">Refazer o quiz (teste)</button>
+    <button class="ghost" data-goto="barreira">Refazer o quiz (teste)</button>
   </section>
 
   </main>
@@ -524,7 +528,7 @@ footer a{color:var(--rose)}
 
   var A = {};            // respostas, só no navegador
   var hist = [];         // pilha para o botão voltar
-  var viewSent = false, leadSent = false;
+  var viewSent = false, leadSent = false, startSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
   var VIDEO_DEPOIMENTO_URL = '/pages/retomada14/depoimento/depoimento-web.mp4';
@@ -532,25 +536,26 @@ footer a{color:var(--rose)}
   var VIDEO_DEPOIMENTO_LEGENDA = 'Como eu voltei a treinar em casa, no tempo que eu tinha.';
   // Regra do projeto Retomada 14: sem depoimento. A tela fica no código, desligada; para religar, troque para true (decisão do SENA).
   var MOSTRAR_DEPOIMENTO = false;
-  var order = ['capa','barreira','idade','tempo','ponte','nivel','artic','local','objetivo','compromisso','nome','telefone','montando','resultado'];
+  var order = ['barreira','idade','tempo','ponte','nivel','artic','local','objetivo','compromisso','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
   // eventos do Microsoft Clarity (só medição; não mexe no Pixel nem na CAPI)
   function cl(name){ try { if (window.clarity) window.clarity('event', name); } catch(e){} }
   var navBack = false;
-  var CLEV = {capa:'quiz_capa', barreira:'quiz_q1_barreira', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', compromisso:'quiz_compromisso', depoimento:'quiz_depoimento', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
+  var CLEV = {barreira:'quiz_capa', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', compromisso:'quiz_compromisso', depoimento:'quiz_depoimento', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
 
   function show(id, push){
     if(cur && push!==false) hist.push(cur);
     Object.keys(screens).forEach(function(k){ screens[k].classList.toggle('on', k===id); });
     cur = id;
-    document.body.classList.toggle('is-capa', id==='capa');
+    document.body.classList.add('rt');
+    document.body.classList.toggle('is-first', id==='barreira');
     if (!navBack && CLEV[id]) cl(CLEV[id]);
     var s = screens[id], q = s.dataset.q ? +s.dataset.q : null;
-    var pre = {capa:0,ponte:3,depoimento:5,compromisso:7,montando:8,telefone:8,menor:2};
+    var pre = {ponte:3,depoimento:5,compromisso:7,montando:8,telefone:8,menor:2};
     var done = q!==null ? q-1 : (pre[id]!==undefined ? pre[id] : TOTALQ);
-    var inQuiz = order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='depoimento';
-    document.getElementById('progWrap').style.visibility = (id==='capa'||!inQuiz) ? 'hidden':'visible';
+    var inQuiz = id!=='barreira' && order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='depoimento';
+    document.getElementById('progWrap').style.visibility = !inQuiz ? 'hidden':'visible';
     document.getElementById('prog').style.width = Math.max(4, Math.round(done/TOTALQ*100))+'%';
     document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='depoimento' ? 'Depoimento' : (id==='compromisso' ? 'Quase lá' : '')));
     if(id==='depoimento') armVideo();
@@ -564,7 +569,6 @@ footer a{color:var(--rose)}
   }
 
   function next(){
-    if (cur==='capa') cl('quiz_start');
     var i = order.indexOf(cur);
     var n = order[i+1];
     if(cur==='idade' && A.idade==='menor') n='menor';
@@ -639,6 +643,7 @@ footer a{color:var(--rose)}
     if(o){
       A[o.dataset.k]=o.dataset.v;
       o.classList.add('on');
+      if(cur==='barreira' && !startSent){ startSent = true; cl('quiz_start'); cl('quiz_q1_barreira'); }
       if(!viewSent && cur==='barreira'){ viewSent = true; track('ViewContent', {content_name:'Retomada 14'}); }
       persistQuiz();
       o.blur(); setTimeout(next, 120); return;
@@ -649,7 +654,7 @@ footer a{color:var(--rose)}
       if(cur==='upsell') cl(g.dataset.acc==='upsell' ? 'quiz_upsell_sim' : 'quiz_upsell_nao');
       if(cur==='downsell') cl(g.dataset.acc==='downsell' ? 'quiz_downsell_sim' : 'quiz_downsell_nao');
       if(g.dataset.acc) A.extra = g.dataset.acc;
-      if(g.dataset.goto==='capa'){ A={}; hist=[]; viewSent=false; leadSent=false; document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; }
+      if(g.dataset.goto==='barreira'){ A={}; hist=[]; viewSent=false; leadSent=false; startSent=false; document.querySelectorAll('.opt.on').forEach(function(x){ x.classList.remove('on'); }); document.getElementById('nomeInput').value=''; document.getElementById('telInput').value=''; }
       if(g.dataset.goto==='obrigado'){
         var itens=['Retomada 14'];
         if(A.extra==='upsell') itens.push('Plano Turbo 28 Dias');
@@ -815,7 +820,8 @@ footer a{color:var(--rose)}
   });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ navBack = true; show(hist.pop(), false); navBack = false; } });
 
-  show('capa', false);
+  show('barreira', false);
+  try { if (window.clarity) window.clarity('set', 'quiz_versao', 'primeira-tela-v2'); } catch(e){}
   track('PageView');
 })();
 </script>
