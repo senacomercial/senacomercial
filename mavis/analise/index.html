@@ -16,19 +16,55 @@
 <link rel="preload" href="https://scripts.trackplay.io/f1f8798c-e121-4aad-8d75-75f8149d1e19/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6.js" as="script">
 <link rel="preload" href="https://scripts.trackplay.io/d7fe22a5-85d9-4ee7-8fd4-962da6bae9a6/portrait.jpg" as="image">
 
-<!-- [PENDENTE · equipe TrackPlay/Lucas] Colar AQUI o script que trava a qualidade em 720p ou mais (doc, seção 5). -->
+<!-- Piso de 720p para o player do TrackPlay (código do Lucas, 04/12/2026). Precisa ficar ANTES do script do TrackPlay. -->
+<script>
+  /* Piso de 720p para o player do TrackPlay: tira do manifesto as versões abaixo de 720p.
+     Sem isso, quem tem internet mais fraca vê o vídeo em 352p, borrado. */
+  (function () {
+    var MINIMO = 720;
+    var manifesto = /\/hls\/[^\/?#]+\/playlist\.m3u8(?:[?#]|$)/;
+    function filtrar(texto) {
+      if (typeof texto !== 'string' || texto.indexOf('#EXT-X-STREAM-INF') < 0) return texto;
+      var linhas = texto.split(/\r?\n/), saida = [], ficam = 0, pular = false;
+      for (var i = 0; i < linhas.length; i++) {
+        var linha = linhas[i];
+        if (linha.indexOf('#EXT-X-STREAM-INF') === 0) {
+          var r = /RESOLUTION=(\d+)x(\d+)/.exec(linha);
+          pular = Boolean(r) && Math.min(+r[1], +r[2]) < MINIMO;
+          if (!pular) { ficam++; saida.push(linha); }
+        } else if (pular && linha && linha.charAt(0) !== '#') {
+          pular = false;
+        } else {
+          saida.push(linha);
+        }
+      }
+      return ficam ? saida.join('\n') : texto;
+    }
+    var abrir = XMLHttpRequest.prototype.open;
+    var texto = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText');
+    var resposta = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response');
+    XMLHttpRequest.prototype.open = function (metodo, url) {
+      if (manifesto.test(String(url))) {
+        Object.defineProperty(this, 'responseText', { configurable: true, get: function () { return filtrar(texto.get.call(this)); } });
+        Object.defineProperty(this, 'response', { configurable: true, get: function () { return filtrar(resposta.get.call(this)); } });
+      }
+      return abrir.apply(this, arguments);
+    };
+  })();
+</script>
 
 <script>
 /* =====================================================================
    CONFIGURAÇÃO DA PÁGINA · único lugar para preencher antes de publicar
    ===================================================================== */
 window.MAVIS_CONFIG = {
-  /* [PENDENTE · SENA] Link da agenda de agendamentos do Google Calendar (https://calendar.app.google/...).
-     Preenchido: depois do envio do questionário com sucesso, a pessoa é levada a essa agenda.
-     Vazio: aparece só a tela de confirmação. */
-  BOOKING_URL: "https://calendar.app.google/mL4JwuAT3BAqEGz18",
-  /* [PENDENTE · SENA] Endereço do webhook do CRM (POST). Vazio = nada é enviado e o fluxo segue normalmente. */
-  WEBHOOK_URL: "",
+  /* WhatsApp que recebe o lead no fim do questionário (55 + DDD + número, só dígitos).
+     Número do SENA: (32) 99952-6417. O código do Lucas veio com "553299526417" (um 9 a menos);
+     aqui está o número correto. */
+  WHATSAPP_NUMERO: "5532999526417",
+  /* Webhook do CRM: rota same-origin. A URL secreta do Apps Script fica na env
+     MAVIS_LEADS_WEBHOOK_URL na Vercel, nunca neste arquivo (o repo é público). */
+  WEBHOOK_URL: "/api/mavis-lead",
   /* Função no servidor que manda os eventos à Conversions API (o token fica só no ambiente do servidor). Vazio = desligado. */
   CAPI_URL: "/api/mavis-capi",
   /* Pixel da Meta da conta de anúncios. A CAPI (mesmo event_id) fica só no servidor — nunca coloque o token aqui. */
@@ -129,6 +165,20 @@ h1{
   margin:0 4px 22px;
 }
 h1 em{font-style:normal;color:var(--dourado)}
+/* Título em 2 linhas no celular (360 / 390 / 414), sem corte nem sobreposição. */
+h1 br.quebra-celular{display:none}
+@media (max-width:767px){
+  h1{
+    font-size:clamp(1.15rem, 4.85vw, 1.42rem);
+    line-height:1.22;
+    letter-spacing:-.02em;
+    text-wrap:unset;
+    overflow-wrap:normal;
+    hyphens:manual;
+    max-width:100%;
+  }
+  h1 br.quebra-celular{display:block}
+}
 
 /* Vídeo vertical: largura total no celular, ~420 px no computador */
 .video-wrap{width:100%;max-width:420px;margin:0 auto}
@@ -241,7 +291,7 @@ footer{margin-top:64px;text-align:center;font-size:.78rem;color:#6f6b60}
 </head>
 <body>
 <main>
-  <h1>Mais lead não vai resolver o problema da <em>sua imobiliária</em>.</h1>
+  <h1>Mais lead não vai resolver<br class="quebra-celular"> o problema da <em>sua imobiliária</em>.</h1>
 
   <!-- Vídeo TrackPlay: incorporação por script (sem iframe), vertical 9:16 -->
   <div class="video-wrap">
@@ -619,23 +669,40 @@ footer{margin-top:64px;text-align:center;font-size:.78rem;color:#6f6b60}
     return tenta(0);
   }
 
-  /* ---------- depois do Lead: agenda de agendamentos (Google Calendar) ---------- */
-  function urlAgenda(){
-    var u = (CFG.BOOKING_URL || "").trim();
-    return /^https:\/\/(calendar\.app\.google|calendar\.google\.com)\//.test(u) ? u : "";
+  /* ---------- depois do Lead: WhatsApp do Airton com a mensagem preenchida ---------- */
+  function mensagemWhats(){
+    var linhas = [
+      "Olá! Sou " + (respostas.nome || "") + ", assisti ao vídeo da MáVIS e acabei de fazer o cadastro.",
+      "",
+      "- Imobiliária: " + (respostas.imobiliaria || "") + " (" + (respostas.cidade || "") + ")",
+      "- Meu papel: " + (respostas.papel || ""),
+      "- Corretores: " + (respostas.corretores || ""),
+      "- Faturamento por mês: " + (respostas.faturamento_mensal || ""),
+      "- Investimento em anúncios: " + (respostas.investimento_anuncios || ""),
+      "- Vendas que fechei pessoalmente no último mês: " + (respostas.vendas_fechadas_pessoalmente || ""),
+      "- Melhor horário: " + (respostas.melhor_horario || ""),
+      "",
+      "Quero entender como funciona."
+    ];
+    return linhas.join("\n");
   }
-  function vaiParaAgenda(){
-    var u = urlAgenda();
-    if(!u) return; /* sem link: fica a tela de confirmação */
+  function urlWhats(){
+    var n = String(CFG.WHATSAPP_NUMERO || "").replace(/\D/g, "");
+    if(!/^55\d{10,11}$/.test(n)) return "";
+    return "https://wa.me/" + n + "?text=" + encodeURIComponent(mensagemWhats());
+  }
+  function vaiParaWhats(){
+    var u = urlWhats();
+    if(!u) return; /* sem número válido: fica a tela de confirmação */
     var tela = quiz.querySelector('[data-tela="9"]');
     if(tela){
       tela.innerHTML = '<div class="selo" aria-hidden="true">\u2713</div>' +
-        '<p>Recebi as suas respostas. Agora escolha o melhor horário na minha agenda.</p>' +
-        '<p><a id="link-agenda" class="btn-agenda" href="' + u + '" rel="noopener">Escolher o horário</a></p>';
+        '<p>Recebi as suas respostas. Agora é só enviar a mensagem no WhatsApp para a minha equipe falar com você.</p>' +
+        '<p><a id="link-whats" class="btn-agenda" href="' + u + '" rel="noopener">Abrir o WhatsApp</a></p>';
     }
-    tp("redirect_agenda", {});
-    /* dá um instante para o pixel e a CAPI saírem antes de trocar de página */
-    setTimeout(function(){ try{ window.location.assign(u); }catch(e){} }, 1800);
+    tp("redirect_whatsapp", {});
+    /* dá um instante para o pixel e a CAPI saírem antes de abrir o WhatsApp */
+    setTimeout(function(){ try{ window.location.assign(u); }catch(e){} }, 1500);
   }
 
   /* ---------- Tela 1 e 2: campos ---------- */
@@ -715,7 +782,7 @@ footer{margin-top:64px;text-align:center;font-size:.78rem;color:#6f6b60}
           faturamento: respostas.faturamento_mensal, investimento: respostas.investimento_anuncios
         });
         vaiPara(9);
-        vaiParaAgenda();
+        vaiParaWhats();
       }).catch(function(){
         alvo.disabled = false; alvo.textContent = "Enviar";
         erro(8, "Não consegui enviar agora. Confira a sua internet e toque em Enviar de novo.");
