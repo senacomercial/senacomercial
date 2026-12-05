@@ -141,6 +141,7 @@ details p{font-size:15px;margin-top:8px;color:var(--ink-soft)}
 .warn{background:#3C2430;border:1px solid #A06A62;color:#F8E6DE;border-radius:14px;padding:14px 16px;font-size:15px;margin-top:20px}
 footer{padding:26px 20px 110px;text-align:center;font-size:13px;color:var(--mute);border-top:1px solid rgba(255,255,255,.08)}
 footer a{color:var(--mute)}
+body.has-bar{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 /* barra fixa */
 .buybar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(26,14,40,.96);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;transform:translateY(110%);transition:transform .25s}
 .buybar.on{transform:none}
@@ -159,6 +160,7 @@ footer a{color:var(--mute)}
   .hero .cta{max-width:420px}
   .hero .cta-note{text-align:left;max-width:420px}
   .buybar{display:none}
+  body.has-bar{padding-bottom:0}
   footer{padding-bottom:30px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.buybar{transition:none}}
@@ -256,7 +258,7 @@ footer a{color:var(--mute)}
     </div>
     <p class="small narrow" style="margin-top:12px;color:var(--ink-soft)">Antes do circuito: marcha no lugar e círculos de ombro e quadril. Depois: alongamentos leves. Imagens ilustrativas feitas com inteligência artificial.</p>
     <div class="narrow">
-      <a class="cta buy" data-src="dia1" href="https://pay.kiwify.com.br/x7088pe">Quero começar o dia 1</a>
+      <a class="cta buy" id="buyDia1" data-src="dia1" href="https://pay.kiwify.com.br/x7088pe">Quero começar o dia 1</a>
       <p class="cta-note">R$ 29,90 uma vez só · sem assinatura</p>
     </div>
   </div>
@@ -433,10 +435,48 @@ footer a{color:var(--mute)}
   var marks = {};
   var secs = {'pra-quem':'vendas_pra_quem', 'oferta':'vendas_oferta'};
   var bar = document.getElementById('buyBarWrap');
-  var hero = document.getElementById('buyHero');
-  var offerBtn = document.getElementById('buyOffer');
-  var endBtn = document.getElementById('buyEnd');
-  function vis(el){ var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }
+  var barBtn = document.getElementById('buyBar');
+  var pageCtas = document.querySelectorAll('a.buy:not(#buyBar)');
+  var ctaVisible = {};
+  function updBar(){
+    var any = false;
+    for (var i = 0; i < pageCtas.length; i++) if (ctaVisible[i]) { any = true; break; }
+    var show = !any;
+    bar.classList.toggle('on', show);
+    document.body.classList.toggle('has-bar', show);
+    bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+    barBtn.tabIndex = show ? 0 : -1;
+  }
+  function ctaInView(el){
+    var r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight;
+  }
+  function updBarFallback(){
+    var any = false;
+    for (var i = 0; i < pageCtas.length; i++) if (ctaInView(pageCtas[i])) { any = true; break; }
+    var show = !any;
+    bar.classList.toggle('on', show);
+    document.body.classList.toggle('has-bar', show);
+    bar.setAttribute('aria-hidden', show ? 'false' : 'true');
+    barBtn.tabIndex = show ? 0 : -1;
+  }
+  if (window.IntersectionObserver) {
+    var io = new IntersectionObserver(function(entries){
+      for (var i = 0; i < entries.length; i++) {
+        var idx = +entries[i].target.getAttribute('data-io');
+        ctaVisible[idx] = entries[i].isIntersecting;
+      }
+      updBar();
+    }, {threshold: 0, rootMargin: '0px'});
+    for (var i = 0; i < pageCtas.length; i++) {
+      pageCtas[i].setAttribute('data-io', String(i));
+      io.observe(pageCtas[i]);
+    }
+  } else {
+    updBarFallback();
+    window.addEventListener('scroll', updBarFallback, {passive: true});
+    window.addEventListener('resize', updBarFallback);
+  }
   function onScroll(){
     var y = window.scrollY || document.documentElement.scrollTop;
     if (!viewSent && y > innerHeight * 0.6) { viewSent = true; track('ViewContent', {content_name: 'Retomada 14 vendas'}); cl('vendas_rolou'); }
@@ -445,11 +485,6 @@ footer a{color:var(--mute)}
       var el = document.getElementById(id);
       if (el && el.getBoundingClientRect().top < innerHeight * 0.5) { marks[id] = 1; cl(secs[id]); }
     });
-    var heroGone = hero.getBoundingClientRect().bottom < 0;
-    var show = heroGone && !vis(offerBtn) && !vis(endBtn);
-    bar.classList.toggle('on', show);
-    bar.setAttribute('aria-hidden', show ? 'false' : 'true');
-    document.getElementById('buyBar').tabIndex = show ? 0 : -1;
   }
   window.addEventListener('scroll', onScroll, {passive: true});
   cl('vendas_view');
