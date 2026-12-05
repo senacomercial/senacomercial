@@ -86,6 +86,26 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
   <p class="warn">Converse com seu médico antes de começar, principalmente se tiver condição de saúde, estiver grávida ou fizer tratamento.</p>
   <footer>Orientação geral, não substitui médico ou profissional de Educação Física. Para maiores de 18 anos. Pagamento único, sem renovação automática.<br>SENA EXPANSÃO COMERCIAL LTDA (Sena Comercial) · CNPJ 62.543.744/0001-00 · <a href="/pages/retomada14/termos">Termos de Uso</a> · <a href="/pages/retomada14/privacidade">Política de Privacidade</a> · <a href="mailto:airton@senacomercial.com">airton@senacomercial.com</a></footer>
 </div>
+<script>
+(function(){
+  function withParams(base){
+    if (!base) return base;
+    try {
+      var dest = new URL(base, location.origin);
+      new URLSearchParams(location.search).forEach(function(v, k){
+        if (!dest.searchParams.has(k)) dest.searchParams.set(k, v);
+      });
+      return dest.pathname + dest.search + dest.hash;
+    } catch (e) { return base; }
+  }
+  var el = document.getElementById('kiwify-upsell-U0ltDqF');
+  if (!el) return;
+  var down = el.getAttribute('data-downsell-url');
+  if (down) el.setAttribute('data-downsell-url', withParams(down));
+  var up = el.getAttribute('data-upsell-url');
+  if (up) el.setAttribute('data-upsell-url', withParams(up));
+})();
+</script>
 <script src="https://snippets.kiwify.com/upsell-v2/upsell.min.js"></script>
 <style id="upsell-skin">
 [id^=kiwify-upsell-trigger]{border-radius:999px!important;font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;font-weight:700!important;box-shadow:0 6px 0 #4C1D95!important;padding:18px 20px!important}
