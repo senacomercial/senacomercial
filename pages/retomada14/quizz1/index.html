@@ -155,12 +155,6 @@ details p{font-size:15px;margin-top:8px}
 .ph{border:3px dashed var(--coral);border-radius:18px;padding:20px;margin-top:16px;background:var(--deep)}
 .ph code{display:block;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--rose);margin-top:8px;word-break:break-all}
 .sim{display:inline-block;background:#E8C4B0;color:#3A241C;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:700;letter-spacing:.05em;margin-bottom:10px}
-.ugc{position:relative;width:min(100%,280px);margin:12px auto 0;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#1A0E28;border:2px solid var(--line)}
-.ugc video{width:100%;height:100%;object-fit:cover;display:block;background:transparent}
-.ugc-poster{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:18px;color:var(--mute);font-size:14px;background:linear-gradient(#3A2260,#1A0E28)}
-.ugc-poster[hidden]{display:none}
-.ugc-som{position:absolute;right:10px;bottom:48px;z-index:2;background:rgba(26,14,40,.78);color:var(--cream);border:0;border-radius:999px;padding:8px 12px;font-size:14px}
-.selo{margin-top:12px;font-size:12px;color:var(--mute);letter-spacing:.01em}
 footer{margin-top:32px;font-size:12px;color:var(--mute);line-height:1.5}
 footer a{color:var(--rose)}
 .card a{color:var(--rose-ink)}
@@ -276,20 +270,6 @@ footer a{color:var(--rose)}
       <button class="opt" data-k="artic" data-v="saude"><span class="ic">⚕</span><span>Estou grávida, em tratamento ou com lesão</span></button>
       <button class="opt" data-k="artic" data-v="nenhum"><span class="ic">✓</span><span>Nenhum destes</span></button>
     </div>
-  </section>
-
-  <!-- DEPOIMENTO · prova social, para todo mundo, entre a pergunta das articulações e o local -->
-  <section class="screen" data-id="depoimento">
-    <h2>Quem já começou</h2>
-    <div class="ugc">
-      <video id="depoVideo" playsinline muted autoplay loop controls preload="none"></video>
-      <p class="ugc-poster" id="depoPoster">Vídeo</p>
-      <button class="ugc-som" id="depoSom" type="button" aria-pressed="false">Ativar som</button>
-    </div>
-    <p class="lead" id="depoLegenda" hidden></p>
-    <p class="selo">depoimento ilustrativo · pessoa gerada por IA</p>
-    <p class="small" id="depoMedico" hidden>Se o seu médico liberar, o seu plano já vai vir na versão sem pulos.</p>
-    <button class="cta" data-next>Continuar</button>
   </section>
 
   <!-- 6 · LOCAL -->
@@ -531,18 +511,13 @@ footer a{color:var(--rose)}
   var viewSent = false, leadSent = false, startSent = false;
   var screens = {};
   document.querySelectorAll('.screen').forEach(function(s){ screens[s.dataset.id]=s; });
-  var VIDEO_DEPOIMENTO_URL = '/pages/retomada14/depoimento/depoimento-web.mp4';
-  var VIDEO_DEPOIMENTO_POSTER = '/pages/retomada14/depoimento/depoimento-poster.jpg';
-  var VIDEO_DEPOIMENTO_LEGENDA = 'Como eu voltei a treinar em casa, no tempo que eu tinha.';
-  // Regra do projeto Retomada 14: sem depoimento. A tela fica no código, desligada; para religar, troque para true (decisão do SENA).
-  var MOSTRAR_DEPOIMENTO = false;
   var order = ['barreira','idade','tempo','ponte','nivel','artic','local','objetivo','compromisso','nome','telefone','montando','resultado'];
   var TOTALQ = 8, cur = null;
 
   // eventos do Microsoft Clarity (só medição; não mexe no Pixel nem na CAPI)
   function cl(name){ try { if (window.clarity) window.clarity('event', name); } catch(e){} }
   var navBack = false;
-  var CLEV = {barreira:'quiz_capa', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', compromisso:'quiz_compromisso', depoimento:'quiz_depoimento', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
+  var CLEV = {barreira:'quiz_capa', idade:'quiz_q2_idade', tempo:'quiz_q3_tempo', nivel:'quiz_q4_nivel', artic:'quiz_q5_artic', local:'quiz_q6_local', objetivo:'quiz_q7_objetivo', nome:'quiz_q8_nome', menor:'quiz_menor18', ponte:'quiz_ponte', compromisso:'quiz_compromisso', telefone:'quiz_telefone', montando:'quiz_montando', resultado:'quiz_resultado'};
 
   function show(id, push){
     if(cur && push!==false) hist.push(cur);
@@ -552,14 +527,12 @@ footer a{color:var(--rose)}
     document.body.classList.toggle('is-first', id==='barreira');
     if (!navBack && CLEV[id]) cl(CLEV[id]);
     var s = screens[id], q = s.dataset.q ? +s.dataset.q : null;
-    var pre = {ponte:3,depoimento:5,compromisso:7,montando:8,telefone:8,menor:2};
+    var pre = {ponte:3,compromisso:7,montando:8,telefone:8,menor:2};
     var done = q!==null ? q-1 : (pre[id]!==undefined ? pre[id] : TOTALQ);
-    var inQuiz = id!=='barreira' && order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado') || id==='depoimento';
+    var inQuiz = id!=='barreira' && order.indexOf(id) > 0 && order.indexOf(id) < order.indexOf('resultado');
     document.getElementById('progWrap').style.visibility = !inQuiz ? 'hidden':'visible';
     document.getElementById('prog').style.width = Math.max(4, Math.round(done/TOTALQ*100))+'%';
-    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='depoimento' ? 'Depoimento' : (id==='compromisso' ? 'Quase lá' : '')));
-    if(id==='depoimento') armVideo();
-    else parkVideo();
+    document.getElementById('step').textContent = q ? ('Pergunta '+q+' de '+TOTALQ) : (id==='telefone' ? 'Seu WhatsApp' : (id==='compromisso' ? 'Quase lá' : ''));
     document.getElementById('back').classList.toggle('on', inQuiz && hist.length>0 && id!=='montando');
     window.scrollTo(0,0);
     personalize(id);
@@ -572,8 +545,6 @@ footer a{color:var(--rose)}
     var i = order.indexOf(cur);
     var n = order[i+1];
     if(cur==='idade' && A.idade==='menor') n='menor';
-    if(cur==='artic' && MOSTRAR_DEPOIMENTO && videoReady()) n='depoimento';
-    if(cur==='depoimento') n='local';
     show(n);
   }
 
@@ -769,55 +740,12 @@ footer a{color:var(--rose)}
     A.phone = d;
     show('montando');
   }
-  function videoReady(){
-    return typeof VIDEO_DEPOIMENTO_URL === 'string' && VIDEO_DEPOIMENTO_URL.trim() !== '';
-  }
-  function parkVideo(){
-    var v = document.getElementById('depoVideo');
-    if(!v) return;
-    v.pause();
-  }
-  function armVideo(){
-    var v = document.getElementById('depoVideo');
-    var poster = document.getElementById('depoPoster');
-    var legenda = document.getElementById('depoLegenda');
-    var medico = document.getElementById('depoMedico');
-    if(legenda){
-      var texto = (VIDEO_DEPOIMENTO_LEGENDA || '').trim();
-      legenda.textContent = texto;
-      legenda.hidden = !texto;
-    }
-    if(medico) medico.hidden = A.artic !== 'saude';
-    if(!v || !videoReady()) return;
-    if(VIDEO_DEPOIMENTO_POSTER) v.poster = VIDEO_DEPOIMENTO_POSTER;
-    v.preload = 'metadata';
-    if(v.getAttribute('src') !== VIDEO_DEPOIMENTO_URL) v.src = VIDEO_DEPOIMENTO_URL;
-    v.muted = true;
-    var play = v.play();
-    if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){ if(poster) poster.hidden = false; });
-  }
   document.getElementById('formNome').addEventListener('submit', function(e){ e.preventDefault(); saveName(false); });
   document.getElementById('nomeSkip').addEventListener('click', function(){ saveName(true); });
   document.getElementById('telSkip').addEventListener('click', function(){ A.phone = ''; document.getElementById('telErr').hidden = true; cl('quiz_telefone_pulou'); show('montando'); });
   document.getElementById('formTel').addEventListener('submit', function(e){ e.preventDefault(); savePhone(); });
   document.getElementById('telInput').addEventListener('input', function(){ this.value = maskPhone(this.value); document.getElementById('telErr').hidden = true; });
   document.getElementById('telInput').addEventListener('change', function(){ this.value = maskPhone(this.value); });
-  document.getElementById('depoSom').addEventListener('click', function(){
-    var v = document.getElementById('depoVideo');
-    var poster = document.getElementById('depoPoster');
-    if(!v) return;
-    if(v.paused || v.muted){
-      v.muted = false;
-      var play = v.play();
-      if(play && play.then) play.then(function(){ if(poster) poster.hidden = true; }).catch(function(){});
-      this.textContent = 'Tirar som';
-      this.setAttribute('aria-pressed', 'true');
-      return;
-    }
-    v.muted = true;
-    this.textContent = 'Ativar som';
-    this.setAttribute('aria-pressed', 'false');
-  });
   document.getElementById('back').addEventListener('click', function(){ if(hist.length){ navBack = true; show(hist.pop(), false); navBack = false; } });
 
   show('barreira', false);
