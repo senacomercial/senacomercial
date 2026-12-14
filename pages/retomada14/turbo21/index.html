@@ -44,6 +44,23 @@ p{font-size:17px}
 .weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:14px 0 6px}
 .weeks div{background:#fff;border:1px solid var(--line-light);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;color:var(--ink-soft)}
 .weeks b{display:block;font-family:var(--serif);font-size:20px;color:var(--ink)}
+.lado{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 2px}
+.col{border-radius:14px;padding:12px 10px;min-width:0}
+.col.atual{background:#fff;border:1px solid var(--line-light)}
+.col.novo{background:var(--violet);color:#fff}
+.colh{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.3}
+.col.atual .colh{color:var(--ink-soft)}
+.col.novo .colh,.col.novo .coln,.col.novo li{color:#fff}
+.coln{font-family:var(--serif);font-size:22px;line-height:1.05;font-weight:700;margin:4px 0 2px;color:var(--ink)}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{position:relative;padding-left:14px;margin-top:8px;font-size:13.5px;line-height:1.35}
+.col.atual li{color:var(--ink)}
+.col li::before{content:"";position:absolute;left:0;top:.5em;width:6px;height:6px;border-radius:50%}
+.col.atual li::before{background:var(--violet)}
+.col.novo li::before{background:#fff}
+#recusar{display:block;width:100%;margin-top:12px;padding:14px 16px;border:2px solid #2A1838;border-radius:999px;background:#fff;color:#2A1838;font-family:inherit;font-size:16px;font-weight:700;line-height:1.3;text-align:center;text-decoration:none;cursor:pointer}
+#recusar:hover{background:#EFE6F8}
+#recusar:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
 .price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 0 2px}
 .price b{font-size:44px;line-height:1}
 .price span{font-size:15px;color:var(--ink-soft)}
@@ -60,17 +77,31 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
   <div class="brand">Retomada<b> 14</b></div>
   <div id="oferta">
     <div class="ok"><i>✓</i><span>Seu Retomada 14 continua garantido. Nada mudou na sua compra.</span></div>
-    <h1>Se 28 dias parece muito agora</h1>
-    <p class="lead">O Turbo 21 é a mesma continuação, em três semanas.</p>
+    <h1>Você deu o primeiro passo.</h1>
+    <p class="lead">Se 28 dias parece muito, o Turbo 21 é a mesma continuação, em três semanas.</p>
     <div class="card">
       <span class="tag">VERSÃO MENOR</span>
       <h2 style="margin-top:12px">Turbo 21 Dias</h2>
-      <ul class="ticks">
-        <li>21 dias: 18 treinos e 3 check-ins de fim de semana</li>
-        <li>6 treinos diferentes</li>
-        <li>de 12 para 15 minutos ao longo das três semanas</li>
-        <li>no mesmo app do Retomada 14, com check-in e cronômetro, e em PDF</li>
-      </ul>
+      <div class="lado" aria-label="O que muda em relação ao Retomada 14">
+        <div class="col atual">
+          <p class="colh">Você comprou</p>
+          <p class="coln">14 dias</p>
+          <ul>
+            <li>14 treinos</li>
+            <li>12 minutos por dia</li>
+          </ul>
+        </div>
+        <div class="col novo">
+          <p class="colh">Turbo 21</p>
+          <p class="coln">21 dias</p>
+          <ul>
+            <li>18 treinos e 3 check-ins de fim de semana</li>
+            <li>6 treinos diferentes</li>
+            <li>de 12 para 15 minutos ao longo das três semanas</li>
+          </ul>
+        </div>
+      </div>
+      <p class="small" style="margin-top:10px">No mesmo app do Retomada 14, com check-in e cronômetro, e em PDF.</p>
       <div class="weeks" aria-label="Duração do treino por semana">
         <div><b>12′</b>semana 1</div><div><b>14′</b>semana 2</div><div><b>15′</b>semana 3</div>
       </div>
@@ -79,7 +110,7 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
       <div id="kiwify-upsell-T8hnxps" data-upsell-url="/pages/retomada14/app?plano=turbo-21" data-downsell-url="" style="--kiwify-upsell-accept-bg:#6D28D9;--kiwify-upsell-accept-color:#FFFFFF;--kiwify-upsell-font:'Plus Jakarta Sans',system-ui,sans-serif">
         <button id="kiwify-upsell-trigger-T8hnxps" type="button">Sim, quero o Turbo 21 por R$ 37,90</button>
       </div>
-      <button class="ghost" id="recusar" type="button">Não, obrigado</button>
+      <button id="recusar" type="button">Não, obrigado</button>
       <p class="small" style="margin-top:8px">Compra separada de R$ 37,90, feita pela Kiwify com os dados do seu pagamento.</p>
     </div>
   </div>

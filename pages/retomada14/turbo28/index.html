@@ -44,6 +44,20 @@ p{font-size:17px}
 .weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin:14px 0 6px}
 .weeks div{background:#fff;border:1px solid var(--line-light);border-radius:12px;padding:8px 6px;text-align:center;font-size:13px;color:var(--ink-soft)}
 .weeks b{display:block;font-family:var(--serif);font-size:20px;color:var(--ink)}
+.lado{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 2px}
+.col{border-radius:14px;padding:12px 10px;min-width:0}
+.col.atual{background:#fff;border:1px solid var(--line-light)}
+.col.novo{background:var(--violet);color:#fff}
+.colh{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.3}
+.col.atual .colh{color:var(--ink-soft)}
+.col.novo .colh,.col.novo .coln,.col.novo li{color:#fff}
+.coln{font-family:var(--serif);font-size:22px;line-height:1.05;font-weight:700;margin:4px 0 2px;color:var(--ink)}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{position:relative;padding-left:14px;margin-top:8px;font-size:13.5px;line-height:1.35}
+.col.atual li{color:var(--ink)}
+.col li::before{content:"";position:absolute;left:0;top:.5em;width:6px;height:6px;border-radius:50%}
+.col.atual li::before{background:var(--violet)}
+.col.novo li::before{background:#fff}
 .price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 0 2px}
 .price b{font-size:44px;line-height:1}
 .price span{font-size:15px;color:var(--ink-soft)}
@@ -59,18 +73,32 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
 <div class="wrap">
   <div class="brand">Retomada<b> 14</b></div>
   <div class="ok"><i>✓</i><span>Compra do Retomada 14 confirmada. O acesso chega no e-mail da compra (confira também o spam).</span></div>
-  <h1>Antes de sair: e no dia 15?</h1>
-  <p class="lead">O Retomada 14 termina no dia 14. O Turbo 28 é o trecho seguinte da escada, já montado, para você não ter que decidir sozinho o que fazer depois.</p>
+  <h1>Você deu o primeiro passo.</h1>
+  <p class="lead">Agora: quer transformar 14 dias num hábito de 28?</p>
 
   <div class="card">
     <span class="tag">CONTINUAÇÃO DO SEU PLANO</span>
     <h2 style="margin-top:12px">Plano Turbo 28 Dias</h2>
-    <ul class="ticks">
-      <li>28 dias: 24 treinos e 4 check-ins de fim de semana</li>
-      <li>9 treinos diferentes, para não repetir sempre a mesma rotina</li>
-      <li>sobe 1 minuto por semana: de 12 para 15 minutos</li>
-      <li>no mesmo app do Retomada 14, com check-in e cronômetro, e em PDF</li>
-    </ul>
+    <div class="lado" aria-label="O que muda em relação ao Retomada 14">
+      <div class="col atual">
+        <p class="colh">Você comprou</p>
+        <p class="coln">14 dias</p>
+        <ul>
+          <li>14 treinos</li>
+          <li>12 minutos por dia</li>
+        </ul>
+      </div>
+      <div class="col novo">
+        <p class="colh">Turbo 28</p>
+        <p class="coln">28 dias</p>
+        <ul>
+          <li>24 treinos e 4 check-ins de fim de semana</li>
+          <li>9 treinos diferentes, para não repetir sempre a mesma rotina</li>
+          <li>sobe 1 minuto por semana, de 12 para 15 minutos</li>
+        </ul>
+      </div>
+    </div>
+    <p class="small" style="margin-top:10px">No mesmo app do Retomada 14, com check-in e cronômetro, e em PDF.</p>
     <div class="weeks" aria-label="Duração do treino por semana">
       <div><b>12′</b>semana 1</div><div><b>13′</b>semana 2</div><div><b>14′</b>semana 3</div><div><b>15′</b>semana 4</div>
     </div>
@@ -78,7 +106,7 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
     <p class="small">≈ R$ 1,71 por dia do plano. Sem assinatura e sem renovação. Garantia de 7 dias.</p>
     <div id="kiwify-upsell-U0ltDqF" data-upsell-url="/pages/retomada14/app?plano=turbo-28" data-downsell-url="/pages/retomada14/turbo21" style="--kiwify-upsell-accept-bg:#6D28D9;--kiwify-upsell-accept-color:#FFFFFF;--kiwify-upsell-decline-color:#4E3D62;--kiwify-upsell-font:'Plus Jakarta Sans',system-ui,sans-serif">
       <button id="kiwify-upsell-trigger-U0ltDqF" type="button">Sim, quero o Turbo 28 por R$ 47,90</button>
-      <div id="kiwify-upsell-cancel-trigger-U0ltDqF">Não, quero ficar só com o Retomada 14</div>
+      <button id="kiwify-upsell-cancel-trigger-U0ltDqF" type="button">Não, obrigado</button>
     </div>
     <p class="small" style="margin-top:12px">Esta é uma compra separada de R$ 47,90, feita pela Kiwify com os dados do seu pagamento. Se recusar, nada muda no seu Retomada 14.</p>
   </div>
@@ -109,7 +137,9 @@ footer{margin-top:22px;font-size:12px;color:var(--mute);line-height:1.5}footer a
 <script src="https://snippets.kiwify.com/upsell-v2/upsell.min.js"></script>
 <style id="upsell-skin">
 [id^=kiwify-upsell-trigger]{border-radius:999px!important;font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;font-weight:700!important;box-shadow:0 6px 0 #4C1D95!important;padding:18px 20px!important}
-[id^=kiwify-upsell-cancel-trigger]{font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;margin-top:14px!important}
+#kiwify-upsell-cancel-trigger-U0ltDqF{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:none!important;margin:12px auto 0!important;padding:14px 16px!important;border:2px solid #2A1838!important;border-radius:999px!important;background:#fff!important;color:#2A1838!important;font-family:'Plus Jakarta Sans',system-ui,sans-serif!important;font-size:16px!important;font-weight:700!important;font-style:normal!important;line-height:1.3!important;letter-spacing:normal!important;text-align:center!important;text-decoration:none!important;text-transform:none!important;cursor:pointer!important}
+#kiwify-upsell-cancel-trigger-U0ltDqF:hover{text-decoration:none!important;background:#EFE6F8!important}
+#kiwify-upsell-cancel-trigger-U0ltDqF:focus-visible{outline:3px solid #6D28D9!important;outline-offset:2px!important}
 </style>
 <script>
 (function(){
