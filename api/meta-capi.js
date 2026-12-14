@@ -231,6 +231,14 @@ function leadPayload(body) {
   return lead;
 }
 
+function testEventCode() {
+  // Preview only. The same env var on production would mark live events as
+  // tests, so the browser pixel and this API would not deduplicate.
+  if (process.env.VERCEL_ENV !== 'preview') return '';
+  const testCode = typeof process.env.META_TEST_EVENT_CODE === 'string' ? process.env.META_TEST_EVENT_CODE.trim() : '';
+  return /^[A-Za-z0-9_-]{1,32}$/.test(testCode) ? testCode : '';
+}
+
 function webhookTarget() {
   const raw = typeof process.env.LEADS_WEBHOOK_URL === 'string' ? process.env.LEADS_WEBHOOK_URL.trim() : '';
   if (!raw) return '';
@@ -308,8 +316,8 @@ async function handler(req, res) {
 
   const jar = cookies(req);
   const userData = {};
-  const fbp = metaId(jar._fbp);
-  const fbcCookie = metaId(jar._fbc);
+  const fbp = metaId(jar._fbp) || metaId(body.fbp);
+  const fbcCookie = metaId(jar._fbc) || metaId(body.fbc);
   const fbclid = fbclidOf(source);
   const fbc = fbcCookie || (fbclid ? 'fb.1.' + Date.now() + '.' + fbclid : '');
   const ip = clientIp(req);
@@ -333,8 +341,8 @@ async function handler(req, res) {
   if (Object.keys(extra).length) event.custom_data = extra;
 
   const payload = { data: [event], access_token: token };
-  const testCode = typeof process.env.META_TEST_EVENT_CODE === 'string' ? process.env.META_TEST_EVENT_CODE.trim() : '';
-  if (/^[A-Za-z0-9_-]{1,32}$/.test(testCode)) payload.test_event_code = testCode;
+  const testCode = testEventCode();
+  if (testCode) payload.test_event_code = testCode;
 
   try {
     const graph = await fetch(GRAPH_URL, {
@@ -342,8 +350,14 @@ async function handler(req, res) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    await graph.arrayBuffer().catch(function () {});
-    send(res, graph.ok ? 204 : 502);
+    const raw = await graph.text().catch(function () { return ''; });
+    let received = null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.events_received === 'number') received = parsed.events_received;
+    } catch (e) {}
+    if (testCode && typeof received === 'number') res.setHeader('X-CAPI-Events-Received', String(received));
+    send(res, graph.ok && received !== 0 ? 204 : 502);
   } catch (e) {
     send(res, 502);
   }

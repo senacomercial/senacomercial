@@ -12,7 +12,7 @@
 <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/plusjakartasans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){var a=Array.prototype.slice.call(arguments);n.callMethod?n.callMethod.apply(n,a):n.queue.push(a)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
 fbq('init','2339481670178682');
 </script>
 <script type="text/javascript">
@@ -481,11 +481,51 @@ footer a{color:var(--rose)}
     return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-' + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-' + h.slice(10).join('');
   }
 
+  function readCookie(name){
+    var parts = (document.cookie || '').split(';');
+    var prefix = name + '=';
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].replace(/^\s+/, '');
+      if (part.indexOf(prefix) === 0) {
+        try { return decodeURIComponent(part.slice(prefix.length)); } catch (e) { return part.slice(prefix.length); }
+      }
+    }
+    return '';
+  }
+  function writeMetaCookie(name, value){
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=7776000; SameSite=Lax' + secure;
+  }
+  function metaRand(){
+    var s = '';
+    for (var i = 0; i < 18; i++) s += Math.floor(Math.random() * 10);
+    return s.replace(/^0+/, '') || '1';
+  }
+  function ensureMetaCookies(){
+    var fbp = readCookie('_fbp');
+    if (!fbp || fbp.indexOf('fb.') !== 0) {
+      fbp = 'fb.1.' + Date.now() + '.' + metaRand();
+      writeMetaCookie('_fbp', fbp);
+    }
+    var fbc = readCookie('_fbc');
+    if (!fbc || fbc.indexOf('fb.') !== 0) {
+      var fbclid = '';
+      try { fbclid = new URLSearchParams(location.search).get('fbclid') || ''; } catch (e) {}
+      if (/^[A-Za-z0-9._~-]{1,200}$/.test(fbclid)) {
+        fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+        writeMetaCookie('_fbc', fbc);
+      } else fbc = '';
+    }
+    return {fbp: fbp, fbc: fbc};
+  }
+
   // Pixel no navegador e o mesmo event_id na Conversions API.
+  // O fbq entra antes do beacon. A fila guarda uma cópia em array, inclusive {eventID}.
   function track(ev, data, custom, extra){
     try {
       var payload = data || {};
       var eventId = uuid();
+      var ids = ensureMetaCookies();
       if (window.fbq) {
         if (custom) window.fbq('trackCustom', ev, payload, {eventID: eventId});
         else window.fbq('track', ev, payload, {eventID: eventId});
@@ -496,6 +536,8 @@ footer a{color:var(--rose)}
         event_source_url: location.href,
         custom_data: payload
       };
+      if (ids.fbp) packed.fbp = ids.fbp;
+      if (ids.fbc) packed.fbc = ids.fbc;
       if (extra && extra.user) packed.user_fields = extra.user;
       if (extra && extra.lead) packed.lead = extra.lead;
       var body = JSON.stringify(packed);
@@ -752,7 +794,7 @@ footer a{color:var(--rose)}
 
   show('barreira', false);
   try { if (window.clarity) window.clarity('set', 'quiz_versao', 'primeira-tela-v2'); } catch(e){}
-  track('PageView');
+  track('PageView', {content_name: 'Retomada 14 quiz'});
 })();
 </script>
 </body>

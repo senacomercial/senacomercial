@@ -376,8 +376,51 @@ body.has-bar{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   var CHECKOUT = 'https://pay.kiwify.com.br/x7088pe';
   // Pixel, Clarity e UTMify continuam em toda visita. O arquivo deles só entra depois
   // do carregamento da página, para não disputar a rede com a primeira tela.
+  function readCookie(name){
+    var parts = (document.cookie || '').split(';');
+    var prefix = name + '=';
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].replace(/^\s+/, '');
+      if (part.indexOf(prefix) === 0) {
+        try { return decodeURIComponent(part.slice(prefix.length)); } catch (e) { return part.slice(prefix.length); }
+      }
+    }
+    return '';
+  }
+  function writeMetaCookie(name, value){
+    var secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = name + '=' + encodeURIComponent(value) + '; path=/; max-age=7776000; SameSite=Lax' + secure;
+  }
+  function metaRand(){
+    var s = '';
+    for (var i = 0; i < 18; i++) s += Math.floor(Math.random() * 10);
+    return s.replace(/^0+/, '') || '1';
+  }
+  function ensureMetaCookies(){
+    var fbp = readCookie('_fbp');
+    if (!fbp || fbp.indexOf('fb.') !== 0) {
+      fbp = 'fb.1.' + Date.now() + '.' + metaRand();
+      writeMetaCookie('_fbp', fbp);
+    }
+    var fbc = readCookie('_fbc');
+    if (!fbc || fbc.indexOf('fb.') !== 0) {
+      var fbclid = '';
+      try { fbclid = new URLSearchParams(location.search).get('fbclid') || ''; } catch (e) {}
+      if (/^[A-Za-z0-9._~-]{1,200}$/.test(fbclid)) {
+        fbc = 'fb.1.' + Date.now() + '.' + fbclid;
+        writeMetaCookie('_fbc', fbc);
+      } else fbc = '';
+    }
+    return {fbp: fbp, fbc: fbc};
+  }
+  // Cookies antes do init: o fbevents.js só entra no load e reaproveita _fbp/_fbc se já existirem.
+  ensureMetaCookies();
   if (!window.fbq) {
-    var fbq = window.fbq = function(){ fbq.callMethod ? fbq.callMethod.apply(fbq, arguments) : fbq.queue.push(arguments); };
+    var fbq = window.fbq = function(){
+      var args = Array.prototype.slice.call(arguments);
+      if (fbq.callMethod) fbq.callMethod.apply(fbq, args);
+      else fbq.queue.push(args);
+    };
     if (!window._fbq) window._fbq = fbq;
     fbq.push = fbq; fbq.loaded = !0; fbq.version = '2.0'; fbq.queue = [];
   }
@@ -409,15 +452,20 @@ body.has-bar{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
     return h.slice(0,4).join('')+'-'+h.slice(4,6).join('')+'-'+h.slice(6,8).join('')+'-'+h.slice(8,10).join('')+'-'+h.slice(10).join('');
   }
   // Pixel no navegador e o mesmo event_id na Conversions API (mesmo padrão do quizz1).
+  // O fbq entra antes do beacon, com o mesmo eventID. A fila guarda o array inteiro, inclusive {eventID}.
   function track(ev, data, custom){
     try {
       var payload = data || {};
       var eventId = uuid();
+      var ids = ensureMetaCookies();
       if (window.fbq) {
         if (custom) window.fbq('trackCustom', ev, payload, {eventID: eventId});
         else window.fbq('track', ev, payload, {eventID: eventId});
       }
-      var body = JSON.stringify({event_name: ev, event_id: eventId, event_source_url: location.href, custom_data: payload});
+      var packed = {event_name: ev, event_id: eventId, event_source_url: location.href, custom_data: payload};
+      if (ids.fbp) packed.fbp = ids.fbp;
+      if (ids.fbc) packed.fbc = ids.fbc;
+      var body = JSON.stringify(packed);
       var url = '/api/meta-capi';
       if (navigator.sendBeacon) {
         var blob = new Blob([body], {type: 'application/json'});
@@ -512,7 +560,7 @@ body.has-bar{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
   }
   window.addEventListener('scroll', onScroll, {passive: true});
   cl('vendas_view');
-  track('PageView');
+  track('PageView', {content_name: 'Retomada 14 vendas'});
 })();
 </script>
 </body>
