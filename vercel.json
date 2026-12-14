@@ -1,6 +1,18 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/pages/retomada14/quizz1",
+      "destination": "/pages/retomada14/vendas",
+      "permanent": false
+    },
+    {
+      "source": "/pages/retomada14/quizz1/index.html",
+      "destination": "/pages/retomada14/vendas",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(fonts|vendor|img)/(.*)",
