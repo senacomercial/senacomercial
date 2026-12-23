@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Método Renda Anônima</title>
+  <meta content="width=device-width, initial-scale=1" name="viewport">
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin="anonymous">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-poster.jpg">
+  <style>
+    /* ═══════════════════════════════════════════
+       RESET & BASE
+       ═══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      margin: 0;
+      padding-top: 44px; /* space for fixed top bar */
+      font-family: 'Lato', Arial, sans-serif;
+      background-color: #ffffff;
+      color: #333333;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ═══════════════════════════════════════════
+       TOP BAR — Red urgency banner
+       ═══════════════════════════════════════════ */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      background-color: #d60000;
+      color: #ffffff;
+      text-align: center;
+      padding: 10px 15px;
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      z-index: 9999;
+      line-height: 1.4;
+    }
+
+    .top-bar .date-highlight {
+      color: #ffff00;
+      font-weight: 700;
+    }
+
+    @media (max-width: 600px) {
+      .top-bar {
+        font-size: 13px;
+        padding: 8px 12px;
+      }
+      body { padding-top: 40px; }
+    }
+
+    /* ═══════════════════════════════════════════
+       HEADER / MAIN CONTAINER
+       ═══════════════════════════════════════════ */
+    .header {
+      background-color: transparent;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 20px 10px;
+    }
+
+    /* ═══════════════════════════════════════════
+       VIDEO — vertical 9:16
+       ═══════════════════════════════════════════ */
+    .video-wrapper {
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .vsl-player {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto;
+      background: #000;
+      aspect-ratio: 9 / 16;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .vsl-player video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .vsl-unmute {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      border: 0;
+      padding: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: #f40d0d;
+      cursor: pointer;
+    }
+
+    .vsl-unmute img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .vsl-unmute[hidden],
+    .vsl-controls[hidden] {
+      display: none !important;
+    }
+
+    .vsl-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));
+    }
+
+    .vsl-controls button {
+      appearance: none;
+      border: 0;
+      background: rgba(0,0,0,.45);
+      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      flex: 0 0 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .vsl-controls button:focus-visible,
+    .vsl-unmute:focus-visible {
+      outline: 3px solid #FFED00;
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 450px) {
+      .container { padding: 12px 12px 8px; }
+      .vsl-player { max-width: 100%; }
+    }
+
+    /* ═══════════════════════════════════════════
+       LOGO — TikTok logo centered below video
+       ═══════════════════════════════════════════ */
+    .logos {
+      display: block;
+      margin: 20px auto 0;
+      max-width: 150px;
+      width: 35%;
+      height: auto;
+    }
+
+    @media (max-width: 479px) {
+      .logos { max-width: 120px; }
+    }
+
+    /* ═══════════════════════════════════════════
+       GRADIENT DIVIDER
+       ═══════════════════════════════════════════ */
+    .gradient-divider {
+      height: 2px;
+      background: linear-gradient(225deg, rgba(17,17,17,0), rgba(16,179,238,0.66) 21%, rgb(16,171,238) 50%, rgba(16,194,238,0.66) 79%, rgba(243,0,0,0));
+      margin-top: 10px;
+    }
+
+    /* ═══════════════════════════════════════════
+       CTA BUTTON (separate from VSL, with delay)
+       ═══════════════════════════════════════════ */
+    .cta-wrapper {
+      text-align: center;
+      padding: 20px 20px 10px;
+      display: none; /* hidden by default, shown after delay */
+    }
+
+    .cta-wrapper.visible {
+      display: block;
+    }
+
+    .cta-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #189600;
+      color: #ffffff;
+      font-family: 'Montserrat', 'Lato', Arial, sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-decoration: none;
+      text-align: center;
+      padding: 18px 40px;
+      min-height: 64px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      width: 100%;
+      max-width: 600px;
+      box-sizing: border-box;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease;
+      animation: pulse-green 2s infinite;
+    }
+
+    .cta-button:hover {
+      transform: scale(1.02);
+    }
+
+    @keyframes pulse-green {
+      0% {
+        transform: scale(0.97);
+        box-shadow: 0 0 0 0 rgba(0, 255, 208, 0.7);
+      }
+      70% {
+        transform: scale(1);
+        box-shadow: 0 0 0 12px rgba(0, 255, 208, 0);
+      }
+      100% {
+        transform: scale(0.97);
+        box-shadow: 0 0 0 0 rgba(0, 255, 208, 0);
+      }
+    }
+
+    .cta-button .cta-text {
+      display: block;
+      width: 100%;
+      position: relative;
+      z-index: 1;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    /* Animated border spans */
+    .cta-button > span:not(.cta-text) {
+      position: absolute;
+    }
+
+    .cta-button span:nth-child(2) {
+      top: 0; left: 0; width: 100%; height: 2px;
+      background: linear-gradient(to left, rgba(43,8,8,0), #FFED00);
+      animation: animateTop 3s linear infinite;
+    }
+    .cta-button span:nth-child(3) {
+      top: 0; right: 0; height: 100%; width: 2px;
+      background: linear-gradient(to top, rgba(43,8,8,0), #FFED00);
+      animation: animateRight 2s linear -1s infinite;
+    }
+    .cta-button span:nth-child(4) {
+      bottom: 0; left: 0; width: 100%; height: 2px;
+      background: linear-gradient(to right, rgba(43,8,8,0), #FFED00);
+      animation: animateBottom 3s linear infinite;
+    }
+    .cta-button span:nth-child(5) {
+      top: 0; left: 0; height: 100%; width: 2px;
+      background: linear-gradient(to bottom, rgba(43,8,8,0), #FFED00);
+      animation: animateLeft 2s linear -1s infinite;
+    }
+
+    @keyframes animateTop { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+    @keyframes animateRight { 0% { transform: translateY(100%); } 100% { transform: translateY(-100%); } }
+    @keyframes animateBottom { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    @keyframes animateLeft { 0% { transform: translateY(-100%); } 100% { transform: translateY(100%); } }
+
+    @media (max-width: 600px) {
+      .cta-button {
+        font-size: 16px;
+        padding: 16px 20px;
+        letter-spacing: 0.4px;
+        min-height: 58px;
+      }
+    }
+
+    .cta-wrapper {
+      width: 100%;
+      max-width: 680px;
+      margin: 24px auto 0;
+      padding: 0 16px 32px;
+      text-align: center;
+    }
+    .cta-wrapper.visible {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+    .cta-button {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      text-align: center !important;
+      line-height: 1.15 !important;
+      white-space: normal !important;
+    }
+    .cta-button .cta-text {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      text-align: center;
+    }
+
+    /* ═══════════════════════════════════════════
+       FOOTER
+       ═══════════════════════════════════════════ */
+    .footer {
+      background-color: #181818;
+      padding: 60px 20px 20px;
+    }
+
+    .footer-content {
+      max-width: 800px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .footer-text {
+      color: #696969;
+      font-size: 12px;
+      line-height: 20px;
+    }
+
+    .footer-text a {
+      color: rgba(241, 241, 241, 0.3);
+      text-decoration: none;
+    }
+
+    .footer-text a:hover {
+      color: rgba(241, 241, 241, 0.6);
+    }
+  </style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '1009416902064386');
+</script>
+<!-- End Meta Pixel Code -->
+<!-- Google Tag Manager -->
+<script>
+(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-K6ZJ277L');
+</script>
+<!-- End Google Tag Manager -->
+</head>
+<body>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1009416902064386&ev=PageView&noscript=1" alt="" /></noscript>
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K6ZJ277L" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+  <!-- ═══ TOP BAR — Dynamic Date ═══ -->
+  <div class="top-bar">
+    &#9888;&#65039; <strong>ATEN&#199;&#195;O:</strong> Esse v&#237;deo sair&#225; do ar dia
+    <strong><span class="date-highlight" id="data-hoje"></span></strong>.
+  </div>
+
+  <script>
+    (function() {
+      var hoje = new Date();
+      var diasSemana = [
+        'domingo', 'segunda-feira', 'ter\u00e7a-feira',
+        'quarta-feira', 'quinta-feira', 'sexta-feira', 's\u00e1bado'
+      ];
+      var dia = hoje.getDate();
+      var diaSemana = diasSemana[hoje.getDay()];
+      document.getElementById('data-hoje').textContent = dia + ', ' + diaSemana;
+    })();
+  </script>
+
+  <!-- ═══ HEADER ═══ -->
+  <div class="header">
+    <div class="container">
+
+      <div class="video-wrapper">
+        <div class="vsl-player" id="vsl-player">
+          <video
+            id="vsl-curta"
+            playsinline
+            webkit-playsinline
+            muted
+            autoplay
+            preload="metadata"
+            poster="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-poster.jpg"
+            src="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-leve-720.mp4"
+          ></video>
+          <button type="button" class="vsl-unmute" id="vsl-unmute" aria-label="Clique para ouvir e ativar o som">
+            <img src="/metodo-renda-anonima-vsl-curta/clique-para-ouvir.gif" alt="Clique para Ouvir" width="864" height="1536">
+          </button>
+          <div class="vsl-controls" id="vsl-controls" hidden>
+            <button type="button" id="vsl-play" aria-label="Pausar">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+            <button type="button" id="vsl-mute" aria-label="Desativar som">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 9v6h4l5 4V5L9 9H5zm11.5 3a3.5 3.5 0 0 0-1.8-3.1v6.2A3.5 3.5 0 0 0 16.5 12z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTA BUTTON (shown when the VSL reaches the configured pitch moment) -->
+      <div class="cta-wrapper" id="cta-wrapper">
+        <a href="https://pay.kiwify.com.br/I8T6zFu?afid=wFI12l97&amp;affiliation_id=8e33dccf-5f39-469c-847a-3f64a71c5bd8&amp;catalog_product_id=393c7316-7d88-406e-ac0e-908cba6fbd6e&amp;utm_source=geniuz&amp;utm_medium=affiliate_page&amp;utm_campaign=metodo-renda-anonima-mra" class="cta-button" id="cta-button">
+          <span class="cta-text">QUERO GARANTIR MINHA VAGA!</span>
+          <span></span><span></span><span></span><span></span>
+        </a>
+      </div>
+
+      <!-- LOGO — TikTok -->
+      <img
+        src="/metodo-renda-anonima-vsl-curta/tiktok.png"
+        alt="TikTok"
+        class="logos"
+        loading="lazy"
+        width="512"
+        height="512"
+      >
+    </div>
+
+    <!-- Gradient divider -->
+    <div class="gradient-divider"></div>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <div class="footer">
+    <div class="footer-content">
+      <div class="footer-text">
+        <strong>Copyright &copy;2026 | Todos Direitos Reservados</strong><br>
+        Facebook. Todas as opini&#245;es e conte&#250;dos expressos neste site s&#227;o de responsabilidade
+        exclusiva de seus autores e n&#227;o refletem a opini&#227;o ou pol&#237;ticas do Facebook.<br><br>
+        <a href="#">Pol&#237;tica de Privacidade</a> - <a href="#">Termos e Condi&#231;&#245;es</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var PIXEL_ID = '1009416902064386';
+      var CTA_WATCH_SECONDS = 368.9;
+      var JUMP_LIMIT_SECONDS = 1.5;
+      var SESSION_KEY = 'mra_vsl_curta_cta';
+      var CHECKOUT_BASE = 'https://pay.kiwify.com.br/I8T6zFu?afid=wFI12l97&affiliation_id=8e33dccf-5f39-469c-847a-3f64a71c5bd8&catalog_product_id=393c7316-7d88-406e-ac0e-908cba6fbd6e&utm_source=geniuz&utm_medium=affiliate_page&utm_campaign=metodo-renda-anonima-mra';
+      var LOCKED_PARAMS = { afid: 'wFI12l97', affiliation_id: '8e33dccf-5f39-469c-847a-3f64a71c5bd8', catalog_product_id: '393c7316-7d88-406e-ac0e-908cba6fbd6e' };
+      var FALLBACK_DURATION = 435.2;
+
+      var fired = {};
+      var watched = 0;
+      var lastTime = 0;
+      var seeking = false;
+      var revealed = false;
+      var video = document.getElementById('vsl-curta');
+      var unmuteBtn = document.getElementById('vsl-unmute');
+      var controls = document.getElementById('vsl-controls');
+      var playBtn = document.getElementById('vsl-play');
+      var muteBtn = document.getElementById('vsl-mute');
+      var ctaWrapper = document.getElementById('cta-wrapper');
+      var ctaButton = document.getElementById('cta-button');
+
+      window.dataLayer = window.dataLayer || [];
+
+      function uuid() {
+        if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+        var b = new Uint8Array(16);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+        else for (var i = 0; i < 16; i++) b[i] = Math.random() * 256 | 0;
+        b[6] = (b[6] & 15) | 64;
+        b[8] = (b[8] & 63) | 128;
+        var h = [];
+        for (var j = 0; j < 16; j++) h.push((b[j] + 256).toString(16).slice(1));
+        return h.slice(0, 4).join('') + '-' + h.slice(4, 6).join('') + '-' + h.slice(6, 8).join('') + '-' + h.slice(8, 10).join('') + '-' + h.slice(10).join('');
+      }
+
+      function fireOnce(name, payload, custom) {
+        if (fired[name]) return fired[name];
+        var eventId = uuid();
+        fired[name] = eventId;
+        var data = payload || {};
+        try {
+          if (window.fbq) {
+            if (custom) window.fbq('trackCustom', name, data, { eventID: eventId });
+            else window.fbq('track', name, data, { eventID: eventId });
+          }
+        } catch (e) {}
+        try {
+          window.dataLayer.push({ event: name, eventID: eventId, pixel_id: PIXEL_ID });
+        } catch (e2) {}
+        return eventId;
+      }
+
+      function checkoutUrl() {
+        try {
+          var dest = new URL(CHECKOUT_BASE);
+          var incoming = new URLSearchParams(window.location.search);
+          incoming.forEach(function (value, key) {
+            if (LOCKED_PARAMS[key]) return;
+            if (key.indexOf('utm_') === 0 || key === 'fbclid' || key === 'src' || key === 'sck') {
+              dest.searchParams.set(key, value);
+            }
+          });
+          dest.searchParams.set('afid', LOCKED_PARAMS.afid);
+          dest.searchParams.set('affiliation_id', LOCKED_PARAMS.affiliation_id);
+          dest.searchParams.set('catalog_product_id', LOCKED_PARAMS.catalog_product_id);
+          return dest.toString();
+        } catch (e) {
+          return CHECKOUT_BASE;
+        }
+      }
+
+      function applyCheckoutHref() {
+        if (ctaButton) ctaButton.setAttribute('href', checkoutUrl());
+      }
+
+      function persistReveal() {
+        try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
+      }
+
+      function revealCta() {
+        if (revealed) return;
+        if (!ctaWrapper) return;
+        revealed = true;
+        persistReveal();
+        ctaWrapper.classList.add('visible');
+        ctaWrapper.style.display = 'flex';
+        fireOnce('VSL_CTA_Revelado', { content_name: 'MRA VSL curta v2' }, true);
+      }
+
+      function restoreReveal() {
+        try {
+          if (sessionStorage.getItem(SESSION_KEY) === '1') revealCta();
+        } catch (e) {}
+      }
+
+      function videoDuration() {
+        var d = video && Number(video.duration);
+        return d && isFinite(d) && d > 0 ? d : FALLBACK_DURATION;
+      }
+
+      function maybeMilestones() {
+        var duration = videoDuration();
+        if (watched >= duration * 0.25) fireOnce('VSL_25', { content_name: 'MRA VSL curta v2' }, true);
+        if (watched >= duration * 0.50) fireOnce('VSL_50', { content_name: 'MRA VSL curta v2' }, true);
+        if (watched >= duration * 0.75) fireOnce('VSL_75', { content_name: 'MRA VSL curta v2' }, true);
+        if (watched >= duration * 0.95) fireOnce('VSL_95', { content_name: 'MRA VSL curta v2' }, true);
+        if (watched >= CTA_WATCH_SECONDS) revealCta();
+      }
+
+      function jumpLimit() {
+        var rate = video && video.playbackRate ? video.playbackRate : 1;
+        return JUMP_LIMIT_SECONDS * Math.max(rate, 1);
+      }
+
+      function onTimeUpdate() {
+        if (!video) return;
+        var now = video.currentTime;
+        if (seeking || video.seeking || video.paused) {
+          lastTime = now;
+          return;
+        }
+        var delta = now - lastTime;
+        if (delta > 0 && delta <= jumpLimit()) watched += delta;
+        lastTime = now;
+        maybeMilestones();
+      }
+
+      function syncPlayButton() {
+        if (!playBtn || !video) return;
+        if (video.paused) {
+          playBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>';
+          playBtn.setAttribute('aria-label', 'Reproduzir');
+        } else {
+          playBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+          playBtn.setAttribute('aria-label', 'Pausar');
+        }
+      }
+
+      function syncMuteButton() {
+        if (!muteBtn || !video) return;
+        if (video.muted || video.volume === 0) {
+          muteBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 9v6h4l5 4V5L9 9H5zm12.5 3 2.1-2.1-1.4-1.4L16.1 10.6 14 8.5l-1.4 1.4 2.1 2.1-2.1 2.1L14 15.5l2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>';
+          muteBtn.setAttribute('aria-label', 'Ativar som');
+        } else {
+          muteBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 9v6h4l5 4V5L9 9H5zm11.5 3a3.5 3.5 0 0 0-1.8-3.1v6.2A3.5 3.5 0 0 0 16.5 12z"/></svg>';
+          muteBtn.setAttribute('aria-label', 'Desativar som');
+        }
+      }
+
+      function showControls() {
+        if (controls) controls.hidden = false;
+      }
+
+      function hideUnmute() {
+        if (unmuteBtn) unmuteBtn.hidden = true;
+      }
+
+      function enableSoundAndPlay() {
+        if (!video) return;
+        video.muted = false;
+        video.volume = 1;
+        var playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(function () {});
+        hideUnmute();
+        showControls();
+        syncMuteButton();
+        syncPlayButton();
+      }
+
+      function tryMutedAutoplay() {
+        if (!video) return;
+        video.muted = true;
+        video.defaultMuted = true;
+        video.setAttribute('muted', '');
+        var playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(function () {});
+        }
+      }
+
+      applyCheckoutHref();
+      fireOnce('PageView', {}, false);
+      fireOnce('ViewContent', { content_name: 'MRA VSL curta v2' }, false);
+      restoreReveal();
+
+      if (video) {
+        lastTime = video.currentTime || 0;
+        video.addEventListener('seeking', function () {
+          seeking = true;
+        });
+        video.addEventListener('seeked', function () {
+          seeking = false;
+          lastTime = video.currentTime;
+        });
+        video.addEventListener('timeupdate', onTimeUpdate);
+        video.addEventListener('pause', function () {
+          lastTime = video.currentTime;
+          syncPlayButton();
+        });
+        video.addEventListener('play', function () {
+          lastTime = video.currentTime;
+          syncPlayButton();
+        });
+        video.addEventListener('ended', function (event) {
+          if (!event || event.target !== video || video.id !== 'vsl-curta') return;
+          revealCta();
+          syncPlayButton();
+        });
+        video.addEventListener('volumechange', syncMuteButton);
+        tryMutedAutoplay();
+      }
+
+      if (unmuteBtn) {
+        unmuteBtn.addEventListener('click', function () {
+          enableSoundAndPlay();
+        });
+      }
+
+      if (playBtn) {
+        playBtn.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (!video) return;
+          if (video.paused) {
+            var p = video.play();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          } else {
+            video.pause();
+          }
+          syncPlayButton();
+        });
+      }
+
+      if (muteBtn) {
+        muteBtn.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (!video) return;
+          video.muted = !video.muted;
+          if (!video.muted && video.volume === 0) video.volume = 1;
+          syncMuteButton();
+        });
+      }
+
+      if (ctaButton) {
+        ctaButton.addEventListener('click', function () {
+          applyCheckoutHref();
+          fireOnce('CliqueCheckout', { content_name: 'MRA VSL curta v2' }, true);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
