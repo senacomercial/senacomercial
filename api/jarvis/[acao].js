@@ -4,11 +4,13 @@
 //   POST /api/jarvis/status              (Bearer JARVIS_WRITE_KEY) body = status.json livre
 //   GET  /api/jarvis/status              (Bearer JARVIS_READ_KEY)
 //   GET  /api/jarvis/saude               (sem chave) -> {ok, armazenamento, chaves}
+//   Fase 3 (proposta): GET /api/jarvis/paineis (leitura) e POST /api/jarvis/painel[/<aba>] (chave do bot dono) — ver lib/jarvis-paineis.js
 // Armazenamento: Vercel Blob privado "jarvis-respostas" (BLOB_READ_WRITE_TOKEN).
 // As chaves ficam somente em variaveis de ambiente. Nada do corpo e registrado em log.
 
 const crypto = require('crypto');
 const { put, list, get, del } = require('@vercel/blob');
+const paineis = require('../../lib/jarvis-paineis'); // Fase 3 (proposta): painéis por aba
 
 const PREFIX = 'respostas/';
 const STATUS_PATH = 'status/status.json';
@@ -140,6 +142,10 @@ module.exports = async function handler(req, res) {
     if (acao === 'saude' && method === 'GET') {
       return send(res, 200, { ok: true, armazenamento: Boolean(process.env.BLOB_READ_WRITE_TOKEN), chaves: Boolean(writeKey && readKey) });
     }
+    // Fase 3 (proposta): painéis por aba. Não dependem de JARVIS_WRITE_KEY.
+    if (acao === 'paineis') return await paineis.getPaineis(req, res);
+    if (acao === 'painel') return await paineis.postPainel(req, res); // POST /api/jarvis/painel?aba=<aba>
+
     if (!writeKey || !readKey || !process.env.BLOB_READ_WRITE_TOKEN) {
       return send(res, 503, { ok: false, erro: 'canal nao configurado' });
     }
