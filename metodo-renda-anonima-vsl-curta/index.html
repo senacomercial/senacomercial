@@ -7,7 +7,9 @@
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin="anonymous">
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-poster.jpg">
+  <link rel="preconnect" href="https://9ntvyariliroj9uy.public.blob.vercel-storage.com" crossorigin>
+  <link rel="preload" as="image" href="/metodo-renda-anonima-vsl-curta/clique-para-ouvir.gif" fetchpriority="high">
+  <link rel="preload" as="image" href="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-poster.jpg" fetchpriority="high">
   <style>
     /* ═══════════════════════════════════════════
        RESET & BASE
@@ -411,9 +413,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             preload="metadata"
             poster="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-poster.jpg"
             src="https://9ntvyariliroj9uy.public.blob.vercel-storage.com/MRA-vsl-curta-v2-r3-leve-720.mp4"
+            width="720"
+            height="1280"
           ></video>
           <button type="button" class="vsl-unmute" id="vsl-unmute" aria-label="Clique para ouvir e ativar o som">
-            <img src="/metodo-renda-anonima-vsl-curta/clique-para-ouvir.gif" alt="Clique para Ouvir" width="864" height="1536">
+            <img src="/metodo-renda-anonima-vsl-curta/clique-para-ouvir.gif" alt="Clique para Ouvir" width="864" height="1536" fetchpriority="high" decoding="async">
           </button>
           <div class="vsl-controls" id="vsl-controls" hidden>
             <button type="button" id="vsl-play" aria-label="Pausar">
@@ -476,6 +480,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       var lastTime = 0;
       var seeking = false;
       var revealed = false;
+      var revealedAtWatched = null;
+      var testMode = false;
+      try {
+        testMode = new URLSearchParams(window.location.search).get('mra_modo_teste') === '1';
+      } catch (e) {}
       var video = document.getElementById('vsl-curta');
       var unmuteBtn = document.getElementById('vsl-unmute');
       var controls = document.getElementById('vsl-controls');
@@ -542,14 +551,21 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         try { sessionStorage.setItem(SESSION_KEY, '1'); } catch (e) {}
       }
 
-      function revealCta() {
-        if (revealed) return;
-        if (!ctaWrapper) return;
-        revealed = true;
-        persistReveal();
+      function keepCtaVisible() {
+        if (!revealed || !ctaWrapper) return;
         ctaWrapper.classList.add('visible');
         ctaWrapper.style.display = 'flex';
-        fireOnce('VSL_CTA_Revelado', { content_name: 'MRA VSL curta v2' }, true);
+      }
+
+      function revealCta() {
+        if (!ctaWrapper) return;
+        if (!revealed) {
+          revealed = true;
+          revealedAtWatched = watched;
+          persistReveal();
+          fireOnce('VSL_CTA_Revelado', { content_name: 'MRA VSL curta v2' }, true);
+        }
+        keepCtaVisible();
       }
 
       function restoreReveal() {
@@ -645,8 +661,27 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
       applyCheckoutHref();
       fireOnce('PageView', {}, false);
-      fireOnce('ViewContent', { content_name: 'MRA VSL curta v2' }, false);
+      // ViewContent fica só no GTM-K6ZJ277L: o container já dispara esse evento
+      // no mesmo pixel depois de 30 s. A página não dispara ViewContent para
+      // não duplicar o evento no carregamento.
       restoreReveal();
+
+      if (testMode) {
+        window.__mraVslTeste = {
+          getWatched: function () { return watched; },
+          getRevealedAtWatched: function () { return revealedAtWatched; },
+          isRevealed: function () { return revealed; },
+          seedWatchAndSeek: function (seconds) {
+            var target = Number(seconds);
+            if (!video || !isFinite(target) || target < 0) return;
+            watched = target;
+            lastTime = target;
+            seeking = true;
+            video.pause();
+            video.currentTime = target;
+          }
+        };
+      }
 
       if (video) {
         lastTime = video.currentTime || 0;
@@ -661,15 +696,21 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
         video.addEventListener('pause', function () {
           lastTime = video.currentTime;
           syncPlayButton();
+          keepCtaVisible();
         });
         video.addEventListener('play', function () {
           lastTime = video.currentTime;
           syncPlayButton();
+          keepCtaVisible();
         });
         video.addEventListener('ended', function (event) {
           if (!event || event.target !== video || video.id !== 'vsl-curta') return;
           revealCta();
+          keepCtaVisible();
           syncPlayButton();
+        });
+        video.addEventListener('seeked', function () {
+          keepCtaVisible();
         });
         video.addEventListener('volumechange', syncMuteButton);
         tryMutedAutoplay();
