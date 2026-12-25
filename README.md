@@ -29,3 +29,7 @@ npx serve .
 ## deploy
 
 projeto vercel conectado a este repositório, framework preset "other", sem build command. cada push na `main` publica.
+
+## jarvis
+
+as rotas `/api/jarvis/*` gravam no neon postgres. configure `JARVIS_DATABASE_URL` (ou `DATABASE_URL`) e as chaves `JARVIS_WRITE_KEY`, `JARVIS_READ_KEY`, `JARVIS_PAINEL_KEY_MAVIS`, `JARVIS_PAINEL_KEY_ORQUESTRADOR`, `JARVIS_PAINEL_KEY_FINANCEIRO`. `JARVIS_PAINEIS_ATIVO=0` desliga só os painéis.

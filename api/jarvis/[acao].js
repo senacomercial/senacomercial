@@ -4,16 +4,15 @@
 //   POST /api/jarvis/status              (Bearer JARVIS_WRITE_KEY) body = status.json livre
 //   GET  /api/jarvis/status              (Bearer JARVIS_READ_KEY)
 //   GET  /api/jarvis/saude               (sem chave) -> {ok, armazenamento, chaves}
-//   Fase 3 (proposta): GET /api/jarvis/paineis (leitura) e POST /api/jarvis/painel[/<aba>] (chave do bot dono) — ver lib/jarvis-paineis.js
-// Armazenamento: Vercel Blob privado "jarvis-respostas" (BLOB_READ_WRITE_TOKEN).
+//   Fase 3: GET /api/jarvis/paineis (leitura) e POST /api/jarvis/painel[/<aba>] (chave do bot dono) — ver lib/jarvis-paineis.js
+// Armazenamento: Neon Postgres (JARVIS_DATABASE_URL ou DATABASE_URL).
 // As chaves ficam somente em variaveis de ambiente. Nada do corpo e registrado em log.
 
 const crypto = require('crypto');
-const { put, list, get, del } = require('@vercel/blob');
-const paineis = require('../../lib/jarvis-paineis'); // Fase 3 (proposta): painéis por aba
+const db = require('../../lib/jarvis-db');
+const { logFalhaJarvis } = require('../../lib/jarvis-log');
+const paineis = require('../../lib/jarvis-paineis'); // Fase 3: painéis por aba
 
-const PREFIX = 'respostas/';
-const STATUS_PATH = 'status/status.json';
 const MAX_TEXTO = 20000;
 const MAX_STATUS = 200000;
 const RETENCAO_MS = 7 * 24 * 3600 * 1000;
@@ -59,24 +58,12 @@ function safeId(id) {
   return String(id || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 80) || crypto.randomBytes(6).toString('hex');
 }
 
-function tsFromPath(pathname) {
-  const m = /^respostas\/(\d{13})-/.exec(pathname);
-  return m ? Number(m[1]) : 0;
-}
-
-async function readJsonBlob(pathname) {
-  const r = await get(pathname, { access: 'private', useCache: false });
-  if (!r || r.statusCode !== 200 || !r.stream) return null;
-  const text = await new Response(r.stream).text();
-  try { return JSON.parse(text); } catch (e) { return null; }
-}
-
 async function limparAntigas(agora) {
   try {
-    const { blobs } = await list({ prefix: PREFIX, limit: 1000 });
-    const velhas = blobs.filter(function (b) { const t = tsFromPath(b.pathname); return t && agora - t > RETENCAO_MS; });
-    if (velhas.length) await del(velhas.map(function (b) { return b.url; }));
-  } catch (e) { /* limpeza e opcional */ }
+    await db.limparRespostasAntigas(agora - RETENCAO_MS);
+  } catch (e) {
+    logFalhaJarvis('limpeza respostas', e);
+  }
 }
 
 async function postResposta(req, res) {
@@ -91,10 +78,7 @@ async function postResposta(req, res) {
     card: body.card && typeof body.card === 'object' ? body.card : null,
     ts: agora
   };
-  const pathname = PREFIX + agora + '-' + item.id + '-' + crypto.randomBytes(3).toString('hex') + '.json';
-  await put(pathname, JSON.stringify(item), {
-    access: 'private', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: false
-  });
+  await db.salvarResposta(item);
   await limparAntigas(agora);
   return send(res, 200, { ok: true, id: item.id, ts: agora });
 }
@@ -102,31 +86,23 @@ async function postResposta(req, res) {
 async function getRespostas(req, res) {
   const url = new URL(req.url, 'http://x');
   const desde = Number(url.searchParams.get('desde') || 0) || 0;
-  const { blobs } = await list({ prefix: PREFIX, limit: 1000 });
-  const novas = blobs
-    .map(function (b) { return { b: b, t: tsFromPath(b.pathname) }; })
-    .filter(function (x) { return x.t > desde; })
-    .sort(function (a, b) { return a.t - b.t; })
-    .slice(0, 25);
-  const respostas = [];
-  for (const x of novas) {
-    const item = await readJsonBlob(x.b.pathname);
-    if (item) respostas.push(item);
-  }
+  const respostas = await db.listarRespostas(desde);
   return send(res, 200, { ok: true, agora: Date.now(), respostas: respostas });
 }
 
 async function postStatus(req, res) {
   const body = await readBody(req);
   if (!body) return send(res, 400, { ok: false, erro: 'JSON invalido' });
-  const text = JSON.stringify(Object.assign({}, body, { atualizado_em: Date.now() }));
+  const atualizado = Date.now();
+  const obj = Object.assign({}, body, { atualizado_em: atualizado });
+  const text = JSON.stringify(obj);
   if (text.length > MAX_STATUS) return send(res, 413, { ok: false, erro: 'status grande demais' });
-  await put(STATUS_PATH, text, { access: 'private', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: true });
+  await db.salvarStatus(obj, atualizado);
   return send(res, 200, { ok: true });
 }
 
 async function getStatus(req, res) {
-  const item = await readJsonBlob(STATUS_PATH).catch(function () { return null; });
+  const item = await db.lerStatus().catch(function () { return null; });
   return send(res, 200, { ok: true, status: item });
 }
 
@@ -140,13 +116,13 @@ module.exports = async function handler(req, res) {
 
   try {
     if (acao === 'saude' && method === 'GET') {
-      return send(res, 200, { ok: true, armazenamento: Boolean(process.env.BLOB_READ_WRITE_TOKEN), chaves: Boolean(writeKey && readKey) });
+      return send(res, 200, { ok: true, armazenamento: db.armazenamentoConfigurado(), chaves: Boolean(writeKey && readKey) });
     }
-    // Fase 3 (proposta): painéis por aba. Não dependem de JARVIS_WRITE_KEY.
+    // Fase 3: painéis por aba. Não dependem de JARVIS_WRITE_KEY.
     if (acao === 'paineis') return await paineis.getPaineis(req, res);
     if (acao === 'painel') return await paineis.postPainel(req, res); // POST /api/jarvis/painel?aba=<aba>
 
-    if (!writeKey || !readKey || !process.env.BLOB_READ_WRITE_TOKEN) {
+    if (!writeKey || !readKey || !db.armazenamentoConfigurado()) {
       return send(res, 503, { ok: false, erro: 'canal nao configurado' });
     }
     if (acao === 'resposta' && method === 'POST') {
@@ -167,6 +143,7 @@ module.exports = async function handler(req, res) {
     }
     return send(res, 404, { ok: false, erro: 'rota inexistente' });
   } catch (e) {
+    logFalhaJarvis(acao || 'acao', e);
     return send(res, 500, { ok: false, erro: 'falha interna' });
   }
 };

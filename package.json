@@ -1,7 +1,10 @@
 {
   "name": "senacomercial",
   "private": true,
+  "scripts": {
+    "test": "node --test tests-fase3/*.test.js"
+  },
   "dependencies": {
-    "@vercel/blob": "2.9.0"
+    "@neondatabase/serverless": "^1.0.2"
   }
 }
