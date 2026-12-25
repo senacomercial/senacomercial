@@ -1,29 +1,20 @@
-// Testes locais das rotas de painel (Fase 3). Blob simulado em memória; chaves fictícias.
-// Rodar: node --test tests-fase3/
+// Testes locais das rotas de painel (Fase 3). Postgres simulado em memória; chaves fictícias.
+// Rodar: node --test tests-fase3/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 const Module = require('module');
+const { createNeonMock } = require('./neon-mock');
 
-// ---- mock de @vercel/blob ----
-const store = new Map();
-const blobMock = {
-  async put(pathname, body) { store.set(pathname, String(body)); return { pathname }; },
-  async get(pathname) {
-    if (!store.has(pathname)) return null;
-    const text = store.get(pathname);
-    return { statusCode: 200, stream: new Response(text).body };
-  },
-  async list({ prefix }) { return { blobs: [...store.keys()].filter(k => k.startsWith(prefix || '')).map(pathname => ({ pathname, url: 'mem://' + pathname })) }; },
-  async del() {}
-};
+const neonMock = createNeonMock();
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
-  if (request === '@vercel/blob') return blobMock;
+  if (request === '@neondatabase/serverless') return { neon: neonMock.neon };
   return origLoad.call(this, request, parent, isMain);
 };
 
 const raiz = path.join(__dirname, '..');
+const db = require(path.join(raiz, 'lib/jarvis-db'));
 const acaoHandler = require(path.join(raiz, 'api/jarvis/[acao].js'));
 const painelHandler = require(path.join(raiz, 'api/jarvis/painel/[aba].js'));
 
@@ -33,10 +24,12 @@ const K = {
 };
 function envPadrao() {
   Object.assign(process.env, {
-    BLOB_READ_WRITE_TOKEN: 'blob-ficticio', JARVIS_READ_KEY: K.read, JARVIS_WRITE_KEY: K.write,
+    JARVIS_DATABASE_URL: 'postgresql://teste:teste@localhost/jarvis',
+    JARVIS_READ_KEY: K.read, JARVIS_WRITE_KEY: K.write,
     JARVIS_PAINEL_KEY_MAVIS: K.mavis, JARVIS_PAINEL_KEY_ORQUESTRADOR: K.orq, JARVIS_PAINEL_KEY_FINANCEIRO: K.fin,
     JARVIS_PAINEIS_ATIVO: '1'
   });
+  delete process.env.DATABASE_URL;
 }
 
 function mkRes() {
@@ -55,11 +48,16 @@ async function call(handler, { method = 'GET', url = '/', query = {}, key, body 
 }
 const postAba = (aba, key, body) => call(painelHandler, { method: 'POST', url: '/api/jarvis/painel/' + aba, query: { aba }, key, body });
 
-test.beforeEach(() => { store.clear(); envPadrao(); });
+test.beforeEach(() => {
+  neonMock.reset();
+  db.resetJarvisDbForTests();
+  envPadrao();
+});
 
 test('rotas antigas continuam iguais: saude, resposta, respostas, status', async () => {
   let r = await call(acaoHandler, { url: '/api/jarvis/saude', query: { acao: 'saude' } });
   assert.equal(r.code, 200); assert.equal(r.json.ok, true);
+  assert.equal(r.json.armazenamento, true); assert.equal(r.json.chaves, true);
   r = await call(acaoHandler, { method: 'POST', url: '/api/jarvis/resposta', query: { acao: 'resposta' }, key: K.write, body: { id: 'teste-1', texto: 'OK teste' } });
   assert.equal(r.code, 200);
   r = await call(acaoHandler, { url: '/api/jarvis/respostas?desde=0', query: { acao: 'respostas' }, key: K.read });
@@ -144,6 +142,6 @@ test('nenhuma chave aparece nas respostas', async () => {
   saidas.push(await postAba('cofre', K.orq, { areas: [] }));
   saidas.push(await postAba('cofre', 'errada', { areas: [] }));
   saidas.push(await call(acaoHandler, { url: '/api/jarvis/paineis', query: { acao: 'paineis' }, key: K.read }));
-  const txt = JSON.stringify(saidas) + JSON.stringify([...store.values()]);
+  const txt = JSON.stringify(saidas) + JSON.stringify([...neonMock.state.paineis.values()]);
   for (const v of Object.values(K)) assert.ok(!txt.includes(v));
 });

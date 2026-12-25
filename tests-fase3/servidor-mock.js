@@ -1,21 +1,17 @@
-// Servidor local que imita o roteamento da Vercel para /api/jarvis/* (só teste, Blob em memória, chaves fictícias).
+// Servidor local que imita o roteamento da Vercel para /api/jarvis/* (só teste, Postgres em memória, chaves fictícias).
 const http = require('http');
 const path = require('path');
 const Module = require('module');
-const store = new Map();
-const blobMock = {
-  async put(p, b) { store.set(p, String(b)); return { pathname: p }; },
-  async get(p) { if (!store.has(p)) return null; return { statusCode: 200, stream: new Response(store.get(p)).body }; },
-  async list({ prefix }) { return { blobs: [...store.keys()].filter(k => k.startsWith(prefix || '')).map(pathname => ({ pathname, url: 'mem://' + pathname })) }; },
-  async del() {}
-};
+const { createNeonMock } = require('./neon-mock');
+const neonMock = createNeonMock();
 const orig = Module._load;
-Module._load = function (r, p, m) { if (r === '@vercel/blob') return blobMock; return orig.call(this, r, p, m); };
+Module._load = function (r, p, m) { if (r === '@neondatabase/serverless') return { neon: neonMock.neon }; return orig.call(this, r, p, m); };
 const raiz = path.join(__dirname, '..');
 const acao = require(path.join(raiz, 'api/jarvis/[acao].js'));
 const painel = require(path.join(raiz, 'api/jarvis/painel/[aba].js'));
 Object.assign(process.env, {
-  BLOB_READ_WRITE_TOKEN: 'blob-ficticio', JARVIS_READ_KEY: 'leitura-ficticia-teste', JARVIS_WRITE_KEY: 'escrita-ficticia-teste',
+  JARVIS_DATABASE_URL: 'postgresql://teste:teste@localhost/jarvis',
+  JARVIS_READ_KEY: 'leitura-ficticia-teste', JARVIS_WRITE_KEY: 'escrita-ficticia-teste',
   JARVIS_PAINEL_KEY_MAVIS: 'painel-mavis-ficticia', JARVIS_PAINEL_KEY_ORQUESTRADOR: 'painel-orq-ficticia', JARVIS_PAINEL_KEY_FINANCEIRO: 'painel-fin-ficticia'
 });
 http.createServer((req, res) => {
