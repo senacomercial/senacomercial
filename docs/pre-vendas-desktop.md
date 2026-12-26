@@ -71,5 +71,6 @@ async function ligarPreVendasReal() {
 - Se a API estiver desligada (404), mantenha a página em exemplo **ou** mostre indisponível — não invente métricas.
 - QR Code: o Python chama `GET .../qrcode` com `JARVIS_WRITE_KEY` e mostra a imagem `base64` no painel. A chave de leitura não obtém QR.
 - A página atual troca o modo **antes** de chamar `onAlterarControle`. Em modo real use `fonteComConfirmacao`: depois da API (sucesso ou falha) o painel é recarregado do servidor. Se assumir falhar, a tela volta para IA ativa. Não use só `converterParaFonte` com callback que ignora o erro.
-- Se o envio voltar `resultado_incerto`, mostre ao operador que a mensagem pode ter saído. Não dispare outro envio automático.
+- Se o envio voltar `resultado_incerto`, mostre ao operador que a mensagem pode ter saído. Não dispare outro envio automático. O operador confere o WhatsApp antes de reenviar.
+- A chave estável do adaptador se perde ao recarregar a página ou se o texto mudar.
 - Enquanto o SDR SENA V4 não consultar a trava, o botão Assumir pausa o registro na ponte, mas o WhatsApp Web do bot ainda pode enviar. Isso precisa ser ligado no bot, em outra tarefa.

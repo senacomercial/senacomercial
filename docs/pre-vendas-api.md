@@ -54,6 +54,8 @@ Prefixo: `/api/jarvis/pre-vendas`
 | POST | `/bots/:id/trava/autorizar` | bot | Reserva atômica com `versao` |
 | POST | `/bots/:id/mensagens` | bot | Bot registra mensagem enviada no WhatsApp Web |
 | POST | `/bots/:id/funil` | bot ou escrita | Marca interessado/agendado com dado real |
+| GET | `/bots/:id/identidade/pendencias` | leitura | LIDs e telefones ainda sem par |
+| POST | `/bots/:id/identidade/vincular` | escrita | Admin liga um LID a um telefone |
 | POST | `/webhook` | webhook | Eventos da Evolution |
 | POST | `/desligar` | escrita | Desliga a ponte (persistido) |
 | POST | `/ligar` | escrita | Religa se `JARVIS_PREVENDAS_ATIVO=1` |
@@ -70,7 +72,16 @@ Cada bot só grava na própria instância Evolution.
 
 Identificadores `@lid`: a Evolution v2.3.6+ pode mandar `remoteJid` como `@lid` e o telefone real em `remoteJidAlt`. A ponte unifica os dois na mesma conversa. Sem telefone resolvido, o envio humano dessa conversa é recusado.
 
-Um LID sem telefone **com a IA no controle** não impede o SDR de iniciar conversa com outro lead. Se o humano assumiu um LID ainda sem telefone, a trava de um número novo falha fechado, porque esse número pode ser a mesma pessoa.
+Um LID sem telefone **com a IA no controle** não impede o SDR de iniciar conversa com outro lead. Se o humano assumiu um LID ainda sem telefone, a trava de um número novo falha fechado, porque esse número pode ser a mesma pessoa. A mesma regra vale se a conversa por telefone já tiver sido criada depois: a IA continua bloqueada até o vínculo.
+
+A Evolution **v2.3.8** não oferece o endpoint `/chat/fetchLid` (ele aparece em versões posteriores). A ponte tenta, nesta ordem: `remoteJidAlt`, `senderPn`, `participantAlt`, mapeamento já gravado, `POST /chat/findContacts` pelo LID e, se existir, `/chat/fetchLid`. Eventos `CONTACTS_UPSERT` / `CONTACTS_UPDATE` também alimentam o mapa.
+
+Se o mapeamento não vier, o administrador vincula com chave de escrita:
+
+- `GET /api/jarvis/pre-vendas/bots/:id/identidade/pendencias`
+- `POST /api/jarvis/pre-vendas/bots/:id/identidade/vincular` body `{ "lid": "...@lid", "telefone": "5511..." }`
+
+Sem esse vínculo, o bot não fica bloqueado para sempre: o admin resolve o LID e a trava volta a valer por conversa.
 
 ## Assumir / devolver / corrida
 
@@ -85,6 +96,13 @@ Um LID sem telefone **com a IA no controle** não impede o SDR de iniciar conver
 - Envio humano só ocorre com `controle=humano`.
 - Registro do bot com `versao` antiga devolve 409.
 - Idempotência: a chave é gravada **antes** do envio e vale por bot + conversa. A mesma chave em outra conversa envia de novo. Chamadas simultâneas com a mesma chave não disparam duas mensagens.
+- A reserva da IA expira em **30 segundos**. Depois disso o bot não deve enviar; consulte a trava de novo.
+
+## Limitações menores
+
+- A chave de idempotência do adaptador fica só na memória da página: recarregar ou mudar o texto gera outra chave.
+- Depois de `resultado_incerto`, o operador deve conferir o WhatsApp antes de reenviar.
+- A reserva da IA vale 30 segundos.
 
 ## Métricas
 
