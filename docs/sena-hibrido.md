@@ -63,7 +63,7 @@ Status `cancelado` permanece no arquivo. O espelho não apaga o lançamento.
 
 Cálculo a partir dos lançamentos ativos, válidos e não cancelados:
 
-- **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). No formato anterior, entram entradas recorrentes daquele mês. No Caixa Sena, entram entradas recorrentes ativas de categoria `clientes` ou `mensalidade`, vigentes no mês, sem `conta=pf` e sem `offbook`. Conta ausente entra no MRR, como na Overview anterior, e a ausência é sinalizada. Recorrência com `from` depois do mês de referência fica em `recorrencias_futuras`.
+- **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). No formato anterior, entram entradas recorrentes daquele mês. No Caixa Sena, entram entradas recorrentes ativas de categoria `clientes` ou `mensalidade`, vigentes no mês do vencimento original (`data_original`), sem `conta=pf` e sem `offbook`. Ajuste de data que muda o mês não move o MRR. Conta ausente entra no MRR, como na Overview anterior, e a ausência é sinalizada. Recorrência com `from` depois do mês de referência fica em `recorrencias_futuras`.
 - **A receber / a pagar / atrasadas**: no Caixa Sena consideram a data efetiva, o ajuste e o status `paid`. O resumo separa PF, PJ, sem conta e o total geral.
 - No formato anterior, a receber continua sendo entrada sem pagamento, e atraso usa o fuso de Fortaleza.
 

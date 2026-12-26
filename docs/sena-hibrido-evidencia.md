@@ -8,7 +8,7 @@ npm test
 
 Resultado em 2026-12-26, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 63 testes, 61 ok, 2 pulados (Postgres local indisponível), 0 falha
+- Node: 64 testes, 62 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
 Regressões da revisão do PR #29:
@@ -27,5 +27,6 @@ Regressões da revisão do PR #29:
 - Raíssa: data efetiva na sexta, chave no vencimento original, complemento `topup@AAAA-MM`
 - formatos anterior e Caixa Sena juntos: aviso, sem misturar totais
 - conferência acusa alteração só no Neon e não apaga o registro
+- MRR usa o mês do vencimento original quando o ajuste de data muda o mês; a receber segue a data efetiva
 
 Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.

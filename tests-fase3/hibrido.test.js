@@ -714,6 +714,47 @@ test('conferência acusa alteração só no Neon e formatos misturados, sem apag
   assert.equal(resumo.json.resumo.mrr, null);
 });
 
+test('MRR usa o mês do vencimento original quando o ajuste muda a data de mês', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const cadastros = [{
+    id: 'mensal_fic',
+    campos: {
+      amount: { valor: 1000 },
+      tipo: { valor: 'in' },
+      cat: { valor: 'clientes' },
+      desc: { valor: 'Mensalidade fictícia' },
+      rec: { valor: true },
+      day: { valor: 25 },
+      from: { valor: '2026-11-25' },
+      active: { valor: true },
+      conta: { valor: 'pj' },
+      client: { valor: 'Cliente fictício' }
+    }
+  }];
+  const ajustes = [{
+    id: 'ajuste:mensal_fic@2026-11-25',
+    chave: 'mensal_fic@2026-11-25',
+    campos: {
+      date: { valor: '2026-12-04' },
+      amount: { ausente: true },
+      status: { valor: 'open' }
+    }
+  }];
+  const ocs = caixa.gerarOcorrencias(cadastros, ajustes, '2026-12');
+  const nov = ocs.find(function (o) { return o.id === 'mensal_fic@2026-11-25'; });
+  const dez = ocs.find(function (o) { return o.id === 'mensal_fic@2026-12-25'; });
+  assert.equal(nov.data_original, '2026-11-25');
+  assert.equal(nov.data, '2026-12-04');
+  assert.equal(nov.mes, '2026-12');
+  assert.equal(dez.data_original, '2026-12-25');
+  const resumoNov = md.calcularFinanceiro(ocs, Date.parse('2026-11-20T12:00:00Z'), '2026-11');
+  const resumoDez = md.calcularFinanceiro(ocs, Date.parse('2026-12-10T12:00:00Z'), '2026-12');
+  assert.equal(resumoNov.mrr, 1000);
+  assert.equal(resumoDez.mrr, 1000);
+  assert.equal(resumoNov.a_receber, 0);
+  assert.equal(resumoDez.a_receber, 2000);
+});
+
 test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {
   const cfg = require(path.join(raiz, 'lib/sena-hibrido-config'));
   assert.equal(cfg.databaseUrl(), '');
