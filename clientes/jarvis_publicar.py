@@ -8,6 +8,8 @@
 #   JARVIS_BOT_KEY               chave de escrita deste bot
 #   JARVIS_LOTE_SEGUNDOS         intervalo do lote (padrão 3)
 #   JARVIS_SPOOL                 arquivo local da fila (padrão .jarvis-spool.jsonl)
+#   JARVIS_SPOOL_RECUSADOS       eventos recusados preservados (padrão .jarvis-spool-recusados.jsonl)
+#   JARVIS_LOTE_MAX              teto por POST (padrão 50)
 
 from __future__ import annotations
 
@@ -33,6 +35,8 @@ class PublicadorJarvis:
         chave: Optional[str] = None,
         intervalo: Optional[float] = None,
         spool: Optional[str] = None,
+        spool_recusados: Optional[str] = None,
+        lote_max: Optional[int] = None,
         timeout: float = 15.0,
     ) -> None:
         self.base_url = (base_url or _env("JARVIS_BASE_URL")).rstrip("/")
@@ -40,8 +44,11 @@ class PublicadorJarvis:
         self._chave = chave or _env("JARVIS_BOT_KEY")
         self.intervalo = float(intervalo if intervalo is not None else (_env("JARVIS_LOTE_SEGUNDOS") or 3))
         self.spool = spool or _env("JARVIS_SPOOL") or ".jarvis-spool.jsonl"
+        self.spool_recusados = spool_recusados or _env("JARVIS_SPOOL_RECUSADOS") or ".jarvis-spool-recusados.jsonl"
+        self.lote_max = int(lote_max if lote_max is not None else (_env("JARVIS_LOTE_MAX") or 50))
         self.timeout = timeout
         self._fila: List[Dict[str, Any]] = []
+        self._recusados: List[Dict[str, Any]] = []
         self._lock = threading.Lock()
         self._parar = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -80,11 +87,21 @@ class PublicadorJarvis:
     def snapshot(self, dados: Dict[str, Any], evento_id: Optional[str] = None) -> str:
         return self.publicar("snapshot", dados, evento_id=evento_id)
 
-    def flush(self) -> Optional[Dict[str, Any]]:
+    def recusados(self) -> List[Dict[str, Any]]:
         with self._lock:
-            lote = list(self._fila)
-        if not lote:
-            return None
+            return list(self._recusados)
+
+    def flush(self) -> Optional[Dict[str, Any]]:
+        ultimo = None
+        while True:
+            with self._lock:
+                if not self._fila:
+                    return ultimo
+                lote = list(self._fila[: self.lote_max])
+            ultimo = self._enviar_lote(lote)
+        return ultimo
+
+    def _enviar_lote(self, lote: List[Dict[str, Any]]) -> Dict[str, Any]:
         lote_id = str(uuid.uuid4())
         corpo = json.dumps({"bot": self.bot_id, "lote_id": lote_id, "eventos": lote}).encode("utf-8")
         req = urllib.request.Request(
@@ -97,21 +114,50 @@ class PublicadorJarvis:
                 "Accept": "application/json",
             },
         )
+        resposta: Dict[str, Any] = {}
+        codigo = 0
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                bruto = resp.read().decode("utf-8")
-                resposta = json.loads(bruto or "{}")
+                codigo = int(resp.status)
+                resposta = json.loads(resp.read().decode("utf-8") or "{}")
         except urllib.error.HTTPError as e:
-            # Mantém a fila: o próximo flush reenvia com os mesmos evento_id.
-            raise RuntimeError("falha ao publicar lote: HTTP " + str(e.code)) from None
+            codigo = int(e.code)
+            try:
+                resposta = json.loads(e.read().decode("utf-8") or "{}")
+            except Exception:
+                resposta = {}
+            if codigo == 413 and len(lote) > 1:
+                meio = max(1, len(lote) // 2)
+                self._enviar_lote(lote[:meio])
+                return self._enviar_lote(lote[meio:])
+            if codigo != 400:
+                raise RuntimeError("falha ao publicar lote: HTTP " + str(codigo)) from None
         except Exception:
             raise RuntimeError("falha ao publicar lote") from None
-        if not resposta.get("ok"):
-            raise RuntimeError("lote recusado")
+
         ids_ok = {x.get("evento_id") for x in resposta.get("eventos") or []}
+        recusados_resp = list(resposta.get("recusados") or [])
+        if codigo == 400 and not recusados_resp:
+            recusados_resp = [{"evento_id": x.get("evento_id"), "erro": resposta.get("erro") or "recusado"} for x in lote]
+        ids_recusados = {x.get("evento_id") for x in recusados_resp if x.get("evento_id")}
         with self._lock:
-            self._fila = [x for x in self._fila if x["evento_id"] not in ids_ok]
+            ainda = []
+            for item in self._fila:
+                eid = item.get("evento_id")
+                if eid in ids_ok:
+                    continue
+                if eid in ids_recusados:
+                    motivo = next((r.get("erro") for r in recusados_resp if r.get("evento_id") == eid), "recusado")
+                    self._recusados.append({"evento_id": eid, "tipo": item.get("tipo"), "erro": motivo, "ts": item.get("ts")})
+                    continue
+                ainda.append(item)
+            self._fila = ainda
             self._gravar_spool_locked()
+            self._gravar_recusados_locked()
+        if codigo == 400 and not ids_ok:
+            raise RuntimeError("lote recusado")
+        if not resposta.get("ok") and codigo != 400:
+            raise RuntimeError("lote recusado")
         return resposta
 
     def _loop(self) -> None:
@@ -142,6 +188,13 @@ class PublicadorJarvis:
             for item in self._fila:
                 fh.write(json.dumps(item, ensure_ascii=False) + "\n")
         os.replace(tmp, self.spool)
+
+    def _gravar_recusados_locked(self) -> None:
+        tmp = self.spool_recusados + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            for item in self._recusados:
+                fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+        os.replace(tmp, self.spool_recusados)
 
 
 def snapshot_sdr_sena_v4(

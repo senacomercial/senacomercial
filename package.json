@@ -6,5 +6,8 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
   }
 }

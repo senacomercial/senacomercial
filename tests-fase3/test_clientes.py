@@ -82,6 +82,7 @@ class TestClientesTempoReal(unittest.TestCase):
         cliente = ClienteFluxoJarvis(base_url=BASE, chave=CHAVE_LEITURA, estado=estado.name, timeout=8)
         snap = cliente.snapshots()
         self.assertEqual(snap["bots"]["sdr-sena-v4"]["dados"]["leads_coletados"], 3)
+        cliente.ultimo_seq = max(0, int(snap.get("cursor_seq") or 0) - 2)
         vistos = []
 
         def ao_evento(quadro):
@@ -92,7 +93,7 @@ class TestClientesTempoReal(unittest.TestCase):
         def parar():
             return (
                 any(q.get("event") == "reconectar" for q in vistos)
-                or len(vistos) > 20
+                or any(q.get("event") == "snapshot" for q in vistos)
                 or (time.time() - inicio) > 12
             )
 
@@ -104,6 +105,70 @@ class TestClientesTempoReal(unittest.TestCase):
         self.assertNotIn(CHAVE_SDR, bruto)
         self.assertNotIn(CHAVE_LEITURA, bruto)
         os.unlink(spool.name)
+        os.unlink(estado.name)
+
+    def test_lote_com_51_eventos_nao_trava(self):
+        spool = tempfile.NamedTemporaryFile(delete=False, suffix=".jsonl")
+        spool.close()
+        pub = PublicadorJarvis(
+            base_url=BASE, bot_id="sdr-sena-v4", chave=CHAVE_SDR, spool=spool.name, lote_max=50
+        )
+        for i in range(51):
+            pub.publicar("status", {"status": "ativo", "n": i}, evento_id="teste-py-lote-%04d" % i)
+        resposta = pub.flush()
+        self.assertTrue(resposta["ok"])
+        self.assertEqual(pub.flush(), None)
+        with open(spool.name, "r", encoding="utf-8") as fh:
+            resto = [ln for ln in fh if ln.strip()]
+        self.assertEqual(resto, [])
+        os.unlink(spool.name)
+
+    def test_evento_invalido_nao_trava_os_validos(self):
+        spool = tempfile.NamedTemporaryFile(delete=False, suffix=".jsonl")
+        spool.close()
+        recusados = tempfile.NamedTemporaryFile(delete=False, suffix=".jsonl")
+        recusados.close()
+        pub = PublicadorJarvis(
+            base_url=BASE,
+            bot_id="sdr-sena-v4",
+            chave=CHAVE_SDR,
+            spool=spool.name,
+            spool_recusados=recusados.name,
+        )
+        pub.publicar("status", {"status": "ativo"}, evento_id="teste-py-ok-antes")
+        pub.publicar("status", {"status": "ativo", "telefone": "11900000000"}, evento_id="teste-py-ruim-01")
+        pub.publicar("status", {"status": "pausado"}, evento_id="teste-py-ok-depois")
+        pub.flush()
+        self.assertEqual(pub.flush(), None)
+        ids_recusados = [x["evento_id"] for x in pub.recusados()]
+        self.assertEqual(ids_recusados, ["teste-py-ruim-01"])
+        with open(recusados.name, "r", encoding="utf-8") as fh:
+            bruto = fh.read()
+        self.assertIn("teste-py-ruim-01", bruto)
+        self.assertNotIn("11900000000", bruto)
+        pub.publicar("status", {"status": "ativo"}, evento_id="teste-py-ok-seguinte")
+        seguinte = pub.flush()
+        self.assertTrue(seguinte["ok"])
+        self.assertEqual(seguinte["gravados"], 1)
+        os.unlink(spool.name)
+        os.unlink(recusados.name)
+
+    def test_primeira_conexao_usa_cursor_seq(self):
+        estado = tempfile.NamedTemporaryFile(delete=False)
+        estado.close()
+        cliente = ClienteFluxoJarvis(base_url=BASE, chave=CHAVE_LEITURA, estado=estado.name)
+        snap = cliente.snapshots()
+        self.assertIn("cursor_seq", snap)
+        vistos = []
+
+        def ao_evento(quadro):
+            vistos.append(quadro)
+
+        cliente.acompanhar(ao_evento, parar=lambda: len(vistos) >= 1, recuperar_snapshot=True)
+        self.assertEqual(vistos[0]["event"], "snapshot_inicial")
+        with open(estado.name, "r", encoding="utf-8") as fh:
+            gravado = int(fh.read().strip() or 0)
+        self.assertEqual(gravado, int(snap["cursor_seq"]))
         os.unlink(estado.name)
 
     def test_chave_nao_vai_na_url(self):

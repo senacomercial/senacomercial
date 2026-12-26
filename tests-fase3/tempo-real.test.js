@@ -128,6 +128,7 @@ test('lote grava snapshot do SDR e GET bots devolve so agregados', async () => {
   assert.equal(g.json.bots['sdr-sena-v4'].dados.leads_coletados, 12);
   assert.equal(g.json.bots['sdr-sena-v4'].dados.funil.agendado, 2);
   assert.equal(g.json.ultimo_seq, 2);
+  assert.equal(g.json.cursor_seq, 2);
 });
 
 test('reenvio do mesmo evento_id nao duplica', async () => {
@@ -214,6 +215,55 @@ test('nenhuma chave aparece nas respostas nem no estado gravado', async () => {
   saidas.push(await call(acaoHandler, { url: '/api/jarvis/bots', query: { acao: 'bots' }, key: K.read }));
   const txt = JSON.stringify(saidas) + JSON.stringify(neonMock.state.eventos) + JSON.stringify([...neonMock.state.estados.values()]);
   for (const v of Object.values(K)) assert.ok(!txt.includes(v));
+});
+
+test('lote misto grava os validos e devolve recusados sem o campo pessoal', async () => {
+  const r = await call(acaoHandler, {
+    method: 'POST', url: '/api/jarvis/eventos', query: { acao: 'eventos' }, key: K.sdr,
+    body: {
+      eventos: [
+        { evento_id: 'teste-sdr-mix-ok1', tipo: 'status', dados: { status: 'ativo' } },
+        { evento_id: 'teste-sdr-mix-bad', tipo: 'snapshot', dados: snapshotSdr({ telefone: '11900000000' }) },
+        { evento_id: 'teste-sdr-mix-ok2', tipo: 'status', dados: { status: 'pausado' } }
+      ]
+    }
+  });
+  assert.equal(r.code, 200);
+  assert.equal(r.json.gravados, 2);
+  assert.equal(r.json.recusados.length, 1);
+  assert.equal(r.json.recusados[0].evento_id, 'teste-sdr-mix-bad');
+  assert.ok(!JSON.stringify(r.json).includes('11900000000'));
+  const g = await call(acaoHandler, { url: '/api/jarvis/eventos?desde=0', query: { acao: 'eventos', desde: '0' }, key: K.read });
+  assert.equal(g.json.eventos.length, 2);
+  assert.deepEqual(g.json.eventos.map(function (e) { return e.evento_id; }), ['teste-sdr-mix-ok1', 'teste-sdr-mix-ok2']);
+});
+
+test('GET bots le cursor_seq antes dos snapshots', async () => {
+  await call(acaoHandler, {
+    method: 'POST', url: '/api/jarvis/eventos', query: { acao: 'eventos' }, key: K.sdr,
+    body: { eventos: [{ evento_id: 'teste-sdr-cursor-1', tipo: 'snapshot', dados: snapshotSdr() }] }
+  });
+  const g = await call(acaoHandler, { url: '/api/jarvis/bots', query: { acao: 'bots' }, key: K.read });
+  assert.equal(typeof g.json.cursor_seq, 'number');
+  assert.ok(g.json.cursor_seq <= g.json.ultimo_seq);
+  const consultas = neonMock.state.consultas.filter(function (s) { return /jarvis_evento_seq|jarvis_bot_estado/i.test(s); });
+  const iCursor = consultas.findIndex(function (s) { return /^SELECT valor FROM jarvis_evento_seq/i.test(s); });
+  const iBots = consultas.findIndex(function (s) { return /FROM jarvis_bot_estado/i.test(s); });
+  assert.ok(iCursor >= 0 && iBots >= 0 && iCursor < iBots);
+});
+
+test('SSE ocioso consulta so a marca de seq, nao a tabela de eventos', async () => {
+  neonMock.state.consultas = [];
+  const r = await call(acaoHandler, { url: '/api/jarvis/fluxo', query: { acao: 'fluxo' }, key: K.read });
+  assert.equal(r.code, 200);
+  const pollsEventos = neonMock.state.consultas.filter(function (s) {
+    return /^SELECT seq, evento_id, bot_id, tipo, dados, ts FROM jarvis_eventos WHERE seq/i.test(s);
+  });
+  const pollsMarca = neonMock.state.consultas.filter(function (s) {
+    return /^SELECT valor FROM jarvis_evento_seq/i.test(s);
+  });
+  assert.ok(pollsMarca.length >= 1);
+  assert.equal(pollsEventos.length, 0);
 });
 
 test('servidor HTTP local entrega SSE com Authorization', async () => {

@@ -11,8 +11,10 @@ function createNeonMock() {
     seq: 0,
     eventos: [],
     eventoSeq: 0,
+    marca: 0,
     estados: new Map(),
-    failNext: null
+    failNext: null,
+    consultas: []
   };
 
   function reset() {
@@ -24,8 +26,10 @@ function createNeonMock() {
     state.seq = 0;
     state.eventos = [];
     state.eventoSeq = 0;
+    state.marca = 0;
     state.estados = new Map();
     state.failNext = null;
+    state.consultas = [];
   }
 
   function parseJson(v) {
@@ -44,6 +48,7 @@ function createNeonMock() {
   function exec(text, params) {
     maybeFail();
     const sql = String(text).replace(/\s+/g, ' ').trim();
+    state.consultas.push(sql);
 
     let m = /^CREATE TABLE IF NOT EXISTS ([a-z0-9_]+)/i.exec(sql);
     if (m) {
@@ -53,6 +58,9 @@ function createNeonMock() {
     m = /^CREATE INDEX IF NOT EXISTS ([a-z0-9_]+)/i.exec(sql);
     if (m) {
       state.indexes.add(m[1].toLowerCase());
+      return [];
+    }
+    if (/^ALTER TABLE jarvis_eventos ALTER COLUMN seq DROP DEFAULT/i.test(sql)) {
       return [];
     }
 
@@ -103,11 +111,44 @@ function createNeonMock() {
       return state.status ? [{ dados: state.status.dados }] : [];
     }
 
+    if (/^INSERT INTO jarvis_evento_seq /i.test(sql)) {
+      return [];
+    }
+
+    if (/^UPDATE jarvis_evento_seq SET valor = GREATEST/i.test(sql)) {
+      const maxSeq = state.eventos.reduce(function (m, e) { return Math.max(m, e.seq); }, 0);
+      state.marca = Math.max(state.marca, maxSeq);
+      return [];
+    }
+
+    if (/^SELECT valor FROM jarvis_evento_seq /i.test(sql)) {
+      return [{ valor: state.marca }];
+    }
+
+    if (/^WITH proximo AS /i.test(sql) && /INSERT INTO jarvis_eventos /i.test(sql)) {
+      const eventoId = String(params[0]);
+      const existente = state.eventos.find(function (e) { return e.evento_id === eventoId; });
+      state.marca += 1;
+      state.eventoSeq = state.marca;
+      if (existente) return [];
+      const row = {
+        seq: state.marca,
+        evento_id: eventoId,
+        bot_id: String(params[1]),
+        tipo: String(params[2]),
+        dados: parseJson(params[3]),
+        ts: Number(params[4])
+      };
+      state.eventos.push(row);
+      return [row];
+    }
+
     if (/^INSERT INTO jarvis_eventos /i.test(sql)) {
       const eventoId = String(params[0]);
       const existente = state.eventos.find(function (e) { return e.evento_id === eventoId; });
       if (existente) return [];
       state.eventoSeq += 1;
+      state.marca = Math.max(state.marca, state.eventoSeq);
       const row = {
         seq: state.eventoSeq,
         evento_id: eventoId,
@@ -137,6 +178,11 @@ function createNeonMock() {
     if (/^SELECT COALESCE\(MAX\(seq\), 0\) AS ultimo FROM jarvis_eventos/i.test(sql)) {
       const ultimo = state.eventos.reduce(function (m, e) { return Math.max(m, e.seq); }, 0);
       return [{ ultimo: ultimo }];
+    }
+
+    if (/^SELECT MAX\(seq\) FROM jarvis_eventos/i.test(sql)) {
+      const ultimo = state.eventos.reduce(function (m, e) { return Math.max(m, e.seq); }, 0);
+      return [{ max: ultimo }];
     }
 
     if (/^SELECT COALESCE\(MIN\(seq\), 0\) AS menor FROM jarvis_eventos/i.test(sql)) {

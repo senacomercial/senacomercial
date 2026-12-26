@@ -54,7 +54,8 @@ class ClienteFluxoJarvis:
             snap = self.snapshots()
             ao_evento({"event": "snapshot_inicial", "data": snap})
             if not self.ultimo_seq:
-                self.ultimo_seq = int(snap.get("ultimo_seq") or 0)
+                # cursor_seq foi lido antes dos snapshots; não use ultimo_seq da mesma resposta.
+                self.ultimo_seq = int(snap.get("cursor_seq") if snap.get("cursor_seq") is not None else (snap.get("ultimo_seq") or 0))
                 self._gravar_seq()
         espera = 3.0
         while True:

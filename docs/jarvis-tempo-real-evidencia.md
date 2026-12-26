@@ -1,24 +1,22 @@
 # Evidência de testes — Jarvis tempo real
 
-Data: 2026-12-26. Ambiente: mock local, Postgres em memória, chaves fictícias, dados de teste. Nenhum lead real. Nenhuma conexão com o Neon de produção. Nenhuma migração executada em produção.
+Data: 2026-12-26. Revisão do PR #28. Ambiente: mock local + Postgres 16 local só com dados de teste. Chaves fictícias. Nenhum lead real. Nenhuma conexão com o Neon de produção. Nenhuma migração executada em produção.
 
 Comando: `npm test`
 
-Resultado:
+Resultado desta revisão:
 
-- 29 testes Node: 29 ok, 0 falha
-- 2 testes Python dos clientes: 2 ok, 0 falha
+- 34 testes Node: 34 ok, 0 falha
+- 5 testes Python dos clientes: 5 ok, 0 falha
 
-Cobertura principal:
+Regressões cobertas:
 
-- recurso desligado: rotas novas 404; status e painéis antigos seguem 200
-- escrita só com chave do bot; leitura só com `JARVIS_READ_KEY`
-- lote do SDR com agregados (leads, fila, disparados, agendados, funil, status)
-- reenvio do mesmo `evento_id` não duplica
-- recusa telefone de lead e campo bancário `conta`
-- `GET /eventos?desde=` recupera seq
-- SSE com `Last-Event-ID`, evento `reconectar`, sem chave no corpo
-- escrita e leitura em “instâncias” diferentes via o mesmo store simulado
-- clientes Python: lote + SSE no mock HTTP
+1. Postgres local reproduz o furo do `BIGSERIAL` (seq 2 visível antes do seq 1). Com `UPDATE jarvis_evento_seq` o segundo insert espera o commit do primeiro; a ordem de `seq` coincide com a visibilidade.
+2. Cliente parte fila com 51 eventos em fatias de 50; a fila esvazia.
+3. Lote misto grava os válidos; o recusado (`telefone` fictício) fica em `recusados` e no spool local, sem o número no JSON de resposta nem no arquivo de recusados.
+4. `GET /bots` lê `cursor_seq` antes dos snapshots; o adaptador usa `cursor_seq` na primeira conexão.
+5. SSE ocioso consulta só `jarvis_evento_seq`, não a tabela de eventos.
 
-Saída completa: artefato local da execução `jarvis-tempo-real-testes.txt` (29 Node + 2 Python, OK).
+A revisão citou Postgres 17; neste ambiente o motor local disponível foi o PostgreSQL 16.16. O comportamento de `BIGSERIAL` versus lock de linha é o mesmo.
+
+Saída completa: artefato local `jarvis-tempo-real-revisao-testes.txt`.
