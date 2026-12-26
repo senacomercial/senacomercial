@@ -16,6 +16,9 @@
   "functions": {
     "api/jarvis/[acao].js": {
       "maxDuration": 300
+    },
+    "api/sena/[acao].js": {
+      "maxDuration": 60
     }
   },
   "headers": [
