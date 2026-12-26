@@ -7,6 +7,9 @@ function createDriveMock() {
   let watchCalls = 0;
   let stopCalls = 0;
   let writes = 0;
+  let gate = null;
+  let liberarGate = null;
+  let listaBloqueada = false;
 
   function add(file) {
     files.set(file.id, Object.assign({ trashed: false, parents: [], mimeType: 'text/markdown' }, file));
@@ -72,12 +75,27 @@ function createDriveMock() {
       return String(f.conteudo || '');
     },
     async listChildren(folderId) {
+      if (gate) {
+        listaBloqueada = true;
+        await gate;
+      }
       const out = [];
       files.forEach(function (f) {
         if (!f.trashed && f.parents && f.parents[0] === folderId) out.push(Object.assign({}, f));
       });
       return out;
     },
+    segurarLista: function () {
+      listaBloqueada = false;
+      gate = new Promise(function (resolve) { liberarGate = resolve; });
+    },
+    liberarLista: function () {
+      if (liberarGate) liberarGate();
+      gate = null;
+      liberarGate = null;
+      listaBloqueada = false;
+    },
+    listaEstaBloqueada: function () { return listaBloqueada; },
     async watchChanges(pageToken, canal) {
       watchCalls += 1;
       return { resourceId: 'res-' + canal.id, expiration: canal.expiration, pageToken: pageToken };
@@ -93,6 +111,10 @@ function createDriveMock() {
       watchCalls = 0;
       stopCalls = 0;
       writes = 0;
+      if (liberarGate) liberarGate();
+      gate = null;
+      liberarGate = null;
+      listaBloqueada = false;
     }
   };
   return api;

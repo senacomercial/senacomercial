@@ -237,17 +237,18 @@ test('lixeira, remoção e _backup marcam inativo sem apagar', async () => {
   assert.ok(lanc.filter(function (l) { return l.file_id === 'file-fin'; }).every(function (l) { return l.inativo; }));
 });
 
-test('conferência registra dessincronia e não escreve no Drive', async () => {
+test('conferência busca o Drive antes de comparar e não escreve no Drive', async () => {
   await sync.cargaInicial();
-  drive.mutate('file-alfa', { md5Checksum: 'md5-diferente-ficticio', modifiedTime: '2026-01-21T00:00:00.000Z' });
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-diferente-ficticio',
+    modifiedTime: '2026-01-21T00:00:00.000Z'
+  });
   const r = await sync.conferir();
-  assert.ok(r.avisos >= 1);
-  const avisos = await db.getStore().listarAvisos();
-  assert.ok(avisos.some(function (a) { return a.motivo === 'conteudo-diferente' && a.registro_id === 'file-alfa'; }));
+  assert.equal(r.ok, true);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
   assert.equal(drive.writes(), 0);
-  const api = await call('dessincronias', { key: K.read });
-  assert.equal(api.code, 200);
-  assert.ok(api.json.avisos.length >= 1);
 });
 
 test('lock impede duas sincronizações ao mesmo tempo', async () => {
@@ -305,11 +306,7 @@ test('webhook durante lock não perde a mudança; conferência acusa até sincro
   assert.equal(meio.status, 'ativo');
   await store.liberarLock('segura-teste');
   const conf = await sync.conferir();
-  assert.ok(conf.avisos >= 1);
-  const avisos = await store.listarAvisos();
-  assert.ok(avisos.some(function (a) { return a.registro_id === 'file-alfa' && a.motivo === 'conteudo-diferente'; }));
-  const puxado = await sync.puxarMudancas();
-  assert.equal(puxado.ok, true);
+  assert.equal(conf.ok, true);
   const alfa = (await store.listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
   assert.equal(alfa.status, 'inativo');
   const repetido = await sync.processarWebhook(headers);
@@ -412,6 +409,80 @@ test('cron fica inerte sem automação e sem CRON_SECRET recusa', async () => {
   await sync.cargaInicial();
   const on = await call('cron-conferencia', { method: 'GET', key: K.cron });
   assert.equal(on.code, 200);
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+async function esperarListaBloqueada() {
+  for (let i = 0; i < 80; i++) {
+    if (drive.listaEstaBloqueada()) return;
+    await new Promise(function (resolve) { setTimeout(resolve, 10); });
+  }
+  throw new Error('a lista do Drive nao bloqueou');
+}
+
+function cabecalhosWebhook(canalId, numero) {
+  return {
+    'x-goog-channel-id': canalId,
+    'x-goog-channel-token': K.webhook,
+    'x-goog-resource-state': 'change',
+    'x-goog-message-number': String(numero)
+  };
+}
+
+test('aviso durante a conferência aplica a mudança do Drive', async () => {
+  await sync.cargaInicial();
+  await sync.criarOuRenovarCanal();
+  const canalId = (await db.getStore().lerCanalAtivo()).id;
+  drive.segurarLista();
+  const rodando = sync.conferir();
+  await esperarListaBloqueada();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-durante-conferencia',
+    modifiedTime: '2026-01-24T12:00:00.000Z'
+  });
+  const wh = await sync.processarWebhook(cabecalhosWebhook(canalId, 21));
+  assert.equal(wh.ok, true);
+  drive.liberarLista();
+  const conf = await rodando;
+  assert.equal(conf.ok, true);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  assert.equal((await db.getStore().lerEstadoSync()).pending, false);
+});
+
+test('aviso durante a carga inicial aplica a mudança do Drive', async () => {
+  await sync.criarOuRenovarCanal();
+  const canalId = (await db.getStore().lerCanalAtivo()).id;
+  drive.segurarLista();
+  const rodando = sync.cargaInicial();
+  await esperarListaBloqueada();
+  drive.mutate('file-beta', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Beta/CLAUDE.md'), 'utf8').replace('cliente_status: inativo', 'cliente_status: ativo'),
+    md5Checksum: 'md5-durante-carga',
+    modifiedTime: '2026-01-24T13:00:00.000Z'
+  });
+  const wh = await sync.processarWebhook(cabecalhosWebhook(canalId, 22));
+  assert.equal(wh.ok, true);
+  drive.liberarLista();
+  const carga = await rodando;
+  assert.equal(carga.ok, true);
+  const beta = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Beta'; });
+  assert.equal(beta.status, 'ativo');
+});
+
+test('conferência diária recupera mudança que ficou sem aplicar', async () => {
+  await sync.cargaInicial();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-recuperacao-ficticia',
+    modifiedTime: '2026-01-25T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  const r = await call('cron-conferencia', { method: 'GET', key: K.cron });
+  assert.equal(r.code, 200);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
   process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
 });
 

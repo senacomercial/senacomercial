@@ -25,7 +25,7 @@ Não espelha `.claude/`, skills, `.git`, credenciais, `.env` nem arquivo fora de
 
 Arquivo removido, na lixeira ou movido para `_backup/` fica **inativo** na cópia. Tarefa ou lançamento que some do arquivo também fica inativo. A linha continua no Neon.
 
-Se um aviso do Drive chega no meio de outra sincronização, a marca `pending` fica gravada. Ao terminar, a sincronização busca de novo. Reenvio do mesmo aviso, com pendência aberta, também dispara a busca. A conferência compara conteúdo, hash e registros; mudança perdida aparece como aviso.
+Se um aviso do Drive chega no meio de sincronização, conferência, carga inicial ou renovação de canal, a marca `pending` fica gravada. Ao terminar, e também depois de soltar o lock, a operação busca as mudanças. A conferência diária busca o Drive **antes** de comparar, no sentido Drive → Neon, e recupera mudança que tenha ficado sem aplicar.
 
 ## Formato do financeiro
 
@@ -151,11 +151,12 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 2. Aplicar `migrations/20261226_sena_hibrido.sql` primeiro num branch/banco de teste do Neon. A API não cria tabela sozinha.
 3. Aplicar os papéis de `migrations/20261226_sena_hibrido_papeis.sql` com senha fora do git. O papel geral **não** recebe GRANT em `sena_cofre_financeiro`.
 4. Configurar as variáveis dedicadas na Vercel **depois** da revisão. Este trabalho não configura a Vercel.
-5. Ligar `SENA_HIBRIDO_ATIVO=1` só no ambiente autorizado.
-6. `POST /api/sena/carga` com a chave admin.
-7. `POST /api/sena/canal` para o `changes.watch`.
-8. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem.
-9. Conferir `GET /api/sena/dessincronias` na Galisteu.
+5. Entregar aos bots, só por variável de ambiente, as chaves novas `SENA_HIBRIDO_WRITE_KEY` (gravação de mensagens, disparos e respostas), `SENA_HIBRIDO_READ_KEY` (leitura) e `SENA_FINANCEIRO_READ_KEY` (financeiro). As chaves antigas do Jarvis **não** autenticam este canal.
+6. Ligar `SENA_HIBRIDO_ATIVO=1` só no ambiente autorizado.
+7. `POST /api/sena/carga` com a chave admin.
+8. `POST /api/sena/canal` para o `changes.watch`. Não configure o canal com duração curta (por exemplo 1 hora ou o TTL antigo de 24 h) se a renovação for o cron diário: no Hobby o cron roda uma vez por dia, com folga na hora. O padrão é 6 dias (`SENA_DRIVE_CANAL_TTL_MS`), abaixo do teto de 7 dias do Drive.
+9. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem. A conferência busca mudanças pendentes antes de comparar.
+10. Conferir `GET /api/sena/dessincronias` na Galisteu.
 
 ## Limitações
 
