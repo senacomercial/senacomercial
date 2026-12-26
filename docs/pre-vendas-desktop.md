@@ -1,0 +1,65 @@
+# Desktop Galisteu · como plugar a Pré-vendas
+
+A página atual (`pre-vendas.js` no Windows do SENA) aceita:
+
+```js
+window.PreVendas.setFonte({
+  bots,
+  modo: "real",
+  onEnviarMensagem,
+  onAlterarControle,
+  onAbrirWhatsApp
+});
+```
+
+O arquivo `ponte-app.js` mostra o padrão: o HTML chama `window.pywebview.api.*` e o Python busca os dados. A chave da Evolution **não** entra no JavaScript.
+
+## Backend local (Python), esboço
+
+O app já tem chave de leitura do Jarvis. Acrescente um método, sem colocar `EVOLUTION_API_KEY` no desktop:
+
+```python
+import os, json, urllib.request
+
+def pre_vendas_painel():
+    base = os.environ.get("JARVIS_API_BASE", "https://senacomercial.com")
+    chave = os.environ.get("JARVIS_READ_KEY", "")
+    req = urllib.request.Request(
+        base + "/api/jarvis/pre-vendas/painel",
+        headers={"Authorization": "Bearer " + chave, "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+```
+
+No HTML, depois de `pywebviewready`:
+
+```html
+<script src="pre-vendas-adaptador.js"></script>
+<script>
+async function ligarPreVendasReal() {
+  const api = window.pywebview && window.pywebview.api;
+  if (!api || typeof api.pre_vendas_painel !== "function") return;
+  const pacote = await api.pre_vendas_painel();
+  const fonte = window.PreVendasAdaptador.converterParaFonte(pacote, {
+    onAlterarControle: async ({ bot, lead, modo }) => {
+      const acao = modo === "hu" ? "assumir" : "devolver";
+      await api.pre_vendas_controle(bot.id, lead.id, acao);
+    },
+    onEnviarMensagem: async ({ bot, lead, texto }) => {
+      await api.pre_vendas_enviar(bot.id, lead.id, texto, crypto.randomUUID());
+    }
+  });
+  window.PreVendas.setFonte(fonte);
+}
+</script>
+```
+
+`pre_vendas_enviar` e `pre_vendas_controle` no Python usam `JARVIS_WRITE_KEY` e geram/repassam `idempotency_key`.
+
+## Regras
+
+- Sem pacote real, **não** chame `setFonte` com os bots de exemplo misturados.
+- Se a API estiver desligada (404), mantenha a página em exemplo **ou** mostre indisponível — não invente métricas.
+- QR Code: o Python chama `GET .../qrcode` e mostra a imagem `base64` no painel.
+- Enquanto o SDR SENA V4 não consultar a trava, o botão Assumir pausa o registro na ponte, mas o WhatsApp Web do bot ainda pode enviar. Isso precisa ser ligado no bot, em outra tarefa.

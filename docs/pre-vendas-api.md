@@ -1,0 +1,136 @@
+# Ponte WhatsApp · Comercial › Pré-vendas
+
+API autenticada em `/api/jarvis/pre-vendas/*` para a página Pré-vendas da Galisteu SENA (antigo Jarvis). Os painéis existentes (`/api/jarvis/paineis`, respostas, status) não mudam.
+
+A integração nasce **desligada**. O modo padrão é **teste**: envio real só para números em `JARVIS_PREVENDAS_NUMEROS_TESTE`. Liberar envio geral exige `JARVIS_PREVENDAS_MODO=producao` **e** `JARVIS_PREVENDAS_ENVIOS_REAIS=1`.
+
+A IA SDR Richard Mix está suspensa por ordem do SENA. A API lista o bot como suspenso e recusa QR, envio e reativação.
+
+## Aviso importante sobre o SDR SENA V4
+
+O **SDR SENA V4** (antes chamado Comunicação WhatsApp) **ainda opera pelo WhatsApp Web no navegador**. Este repositório **não altera o bot**.
+
+Para a trava de “Assumir conversa” valer de verdade, o bot **precisa passar a**:
+
+1. Consultar `GET /api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=...` **antes de cada envio**.
+2. Se a consulta falhar, expirar ou voltar `pode_enviar: false`, **não enviar** (falha fechado).
+3. Opcional e recomendado: `POST .../trava/autorizar` com a `versao` devolvida pela trava.
+4. Depois de enviar, registrar com `POST .../mensagens` e a mesma `versao`.
+
+Enquanto o bot não consultar a trava, ele pode continuar enviando pelo WhatsApp Web mesmo com o humano no controle.
+
+## Autenticação
+
+| Quem | Cabeçalho | Variável |
+|---|---|---|
+| Painel / desktop (leitura) | `Authorization: Bearer …` | `JARVIS_READ_KEY`, `JARVIS_WRITE_KEY` ou `JARVIS_PREVENDAS_KEY` |
+| Painel (assumir, enviar, desligar, criar bot) | Bearer | `JARVIS_WRITE_KEY` ou `JARVIS_PREVENDAS_KEY` |
+| Bot SDR (trava e registro) | Bearer | `JARVIS_PREVENDAS_BOT_KEY` |
+| Webhook Evolution | Bearer, `apikey` ou `X-Prevendas-Webhook` | `JARVIS_PREVENDAS_WEBHOOK_KEY` |
+
+`EVOLUTION_API_KEY` fica só no backend. O desktop fala com o backend local do app; o backend local chama esta API. A chave da Evolution nunca vai para o frontend.
+
+## Rotas
+
+Prefixo: `/api/jarvis/pre-vendas`
+
+| Método | Rota | Auth | Função |
+|---|---|---|---|
+| GET | `/saude` | não | Estado da integração, sem segredos |
+| GET | `/` ou `/painel` | leitura | Bots, conversas, histórico e métricas |
+| GET | `/config` | leitura | Modo, envios reais, aviso da trava |
+| GET | `/bots` | leitura | Lista de bots |
+| POST | `/bots` | escrita | Cria bot adicional (não reativa Richard Mix) |
+| GET | `/bots/:id/conversas` | leitura | Conversas do bot |
+| GET | `/bots/:id/conversas/:cid` | leitura | Histórico |
+| GET | `/bots/:id/metricas` | leitura | Cards, funil, desempenho, alertas |
+| POST | `/bots/:id/conversas/:cid/assumir` | escrita | Pausa a IA só nessa conversa |
+| POST | `/bots/:id/conversas/:cid/devolver` | escrita | Devolve a conversa à IA |
+| POST | `/bots/:id/conversas/:cid/enviar` | escrita | Envio humano; exige conversa assumida e `idempotency_key` |
+| GET | `/bots/:id/conexao` | leitura | Estado da conexão Evolution |
+| GET | `/bots/:id/qrcode` | leitura | QR Code (backend chama a Evolution) |
+| GET/POST | `/bots/:id/trava` | bot | O bot consulta se pode enviar |
+| POST | `/bots/:id/trava/autorizar` | bot | Reserva atômica com `versao` |
+| POST | `/bots/:id/mensagens` | bot | Bot registra mensagem enviada no WhatsApp Web |
+| POST | `/bots/:id/funil` | bot ou escrita | Marca interessado/agendado com dado real |
+| POST | `/webhook` | webhook | Eventos da Evolution |
+| POST | `/desligar` | escrita | Desliga a ponte (persistido) |
+| POST | `/ligar` | escrita | Religa se `JARVIS_PREVENDAS_ATIVO=1` |
+
+## Webhook
+
+Eventos tratados: mensagens recebidas, mensagens enviadas (inclusive pelo celular, `fromMe`), atualização de status e conexão/QR.
+
+Deduplicação: `(bot_id, id_externo)` da mensagem.
+
+Ignorados: grupos (`@g.us`), status/broadcast (`status@broadcast`, `@broadcast`) e newsletters.
+
+Cada bot só grava na própria instância Evolution.
+
+## Assumir / devolver / corrida
+
+- Assumir incrementa `versao` e põe `controle=humano` só naquela conversa.
+- A trava passa a devolver `pode_enviar: false`.
+- Envio humano só ocorre com `controle=humano`.
+- Registro do bot com `versao` antiga devolve 409.
+- Idempotência: a mesma `idempotency_key` não envia nem grava de novo.
+
+## Métricas
+
+Só dados reais da base `pv_*`. Sem fonte (fila de disparo, setores, tarefas, meta), o campo vem `disponivel: false` e valor `null`. O adaptador mostra `—` e não usa os números de exemplo da página.
+
+## Adaptador do desktop
+
+Arquivo: `desktop/pre-vendas-adaptador.js`.
+
+```js
+const fonte = PreVendasAdaptador.converterParaFonte(pacoteDaApi);
+window.PreVendas.setFonte(fonte); // modo: "real"
+```
+
+O backend local (pywebview) deve expor um método que chama `/painel` com a chave de leitura e devolve o JSON. Ver `docs/pre-vendas-desktop.md`.
+
+## Variáveis de ambiente
+
+Obrigatórias para ligar a ponte:
+
+- `JARVIS_DATABASE_URL` ou `DATABASE_URL`
+- `JARVIS_READ_KEY` / `JARVIS_WRITE_KEY` (já usadas pelo Jarvis)
+- `JARVIS_PREVENDAS_ATIVO=1` (sem isso a ponte responde 404)
+- `JARVIS_PREVENDAS_WEBHOOK_KEY`
+- `JARVIS_PREVENDAS_BOT_KEY`
+
+Para QR e envio humano pela Evolution:
+
+- `EVOLUTION_API_URL`
+- `EVOLUTION_API_KEY`
+
+Opcionais:
+
+- `JARVIS_PREVENDAS_KEY` — chave extra do painel
+- `JARVIS_PREVENDAS_MODO=teste` (padrão) ou `producao`
+- `JARVIS_PREVENDAS_ENVIOS_REAIS=1` — só vale junto com modo produção
+- `JARVIS_PREVENDAS_NUMEROS_TESTE=5511...,5511...`
+
+Nunca coloque essas chaves no HTML/JS do desktop.
+
+## Tabelas novas (aditivas)
+
+`pv_bots`, `pv_conversas`, `pv_mensagens`, `pv_alertas`, `pv_envios`, `pv_conexoes`, `pv_config`.
+
+Criadas com `CREATE TABLE IF NOT EXISTS` na primeira chamada da ponte. As tabelas `jarvis_*` não são alteradas. Não há `DROP` nem limpeza de conversas.
+
+## Testar localmente
+
+```bash
+npm test
+```
+
+Os testes usam store em memória e Evolution simulada (`JARVIS_PREVENDAS_STORE=memoria`, `JARVIS_PREVENDAS_EVOLUTION_MOCK=1`). Não acessam Neon de produção, não conectam WhatsApp e não enviam mensagem real.
+
+## Desligar
+
+1. `POST /api/jarvis/pre-vendas/desligar` com a chave de escrita, ou
+2. `JARVIS_PREVENDAS_ATIVO=0` na Vercel.
+
+As rotas antigas do Jarvis continuam. Os dados da ponte permanecem no banco.
