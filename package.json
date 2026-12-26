@@ -2,9 +2,12 @@
   "name": "senacomercial",
   "private": true,
   "scripts": {
-    "test": "node --test tests-fase3/*.test.js"
+    "test": "node --test --test-concurrency=1 tests-fase3/*.test.js && python3 -m unittest discover -s tests-fase3 -p 'test_*.py'"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2"
+  },
+  "devDependencies": {
+    "pg": "^8.23.1"
   }
 }

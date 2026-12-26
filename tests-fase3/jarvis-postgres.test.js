@@ -30,6 +30,7 @@ function envPadrao() {
     JARVIS_PAINEIS_ATIVO: '1'
   });
   delete process.env.DATABASE_URL;
+  delete process.env.JARVIS_TEMPO_REAL_ATIVO;
 }
 
 function mkRes() {
