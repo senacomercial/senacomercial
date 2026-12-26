@@ -171,6 +171,20 @@
   // A página atual troca o modo localmente e só depois chama o callback.
   // Em modo real, recarregue o painel depois da API: se a chamada falhar,
   // o estado volta ao que o servidor gravou.
+  const chavesEnvio = {};
+
+  function chaveEnvioEstavel(botId, leadId, texto) {
+    const k = String(botId || '') + '::' + String(leadId || '') + '::' + String(texto || '');
+    if (!chavesEnvio[k]) {
+      chavesEnvio[k] = 'pv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+    return chavesEnvio[k];
+  }
+
+  function liberarChaveEnvio(botId, leadId, texto) {
+    delete chavesEnvio[String(botId || '') + '::' + String(leadId || '') + '::' + String(texto || '')];
+  }
+
   function fonteComConfirmacao(pacote, opcoes) {
     opcoes = opcoes || {};
     return converterParaFonte(pacote, {
@@ -192,10 +206,20 @@
         }
       },
       onEnviarMensagem: async function (ev) {
+        const botId = ev && ev.bot && ev.bot.id;
+        const leadId = ev && ev.lead && ev.lead.id;
+        const texto = ev && ev.texto;
+        const chave = chaveEnvioEstavel(botId, leadId, texto);
         try {
           if (typeof opcoes.confirmarEnvio === 'function') {
-            await opcoes.confirmarEnvio(ev);
+            await opcoes.confirmarEnvio(Object.assign({}, ev, { idempotency_key: chave }));
+            liberarChaveEnvio(botId, leadId, texto);
           }
+        } catch (e) {
+          if (e && e.resultado_incerto) {
+            // Mantém a mesma chave: um novo clique não pode gerar outro envio.
+          }
+          throw e;
         } finally {
           if (typeof opcoes.recarregar === 'function') {
             const novoPacote = await opcoes.recarregar();
@@ -213,6 +237,8 @@
   return {
     converterParaFonte: converterParaFonte,
     fonteComConfirmacao: fonteComConfirmacao,
+    chaveEnvioEstavel: chaveEnvioEstavel,
+    liberarChaveEnvio: liberarChaveEnvio,
     carregarPainel: carregarPainel,
     aplicarNoDesktop: aplicarNoDesktop,
     botDaApi: botDaApi

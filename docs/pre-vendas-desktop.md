@@ -47,8 +47,13 @@ async function ligarPreVendasReal() {
       const r = await api.pre_vendas_controle(bot.id, lead.id, acao);
       if (!r || r.ok === false) throw new Error((r && r.erro) || "controle recusado");
     },
-    confirmarEnvio: async ({ bot, lead, texto }) => {
-      const r = await api.pre_vendas_enviar(bot.id, lead.id, texto, crypto.randomUUID());
+    confirmarEnvio: async ({ bot, lead, texto, idempotency_key }) => {
+      const r = await api.pre_vendas_enviar(bot.id, lead.id, texto, idempotency_key);
+      if (r && r.resultado_incerto) {
+        const err = new Error(r.erro || "resultado incerto");
+        err.resultado_incerto = true;
+        throw err;
+      }
       if (!r || r.ok === false) throw new Error((r && r.erro) || "envio recusado");
     },
     recarregar: async () => api.pre_vendas_painel()
@@ -58,7 +63,7 @@ async function ligarPreVendasReal() {
 </script>
 ```
 
-`pre_vendas_enviar` e `pre_vendas_controle` no Python usam `JARVIS_WRITE_KEY` e geram/repassam `idempotency_key`.
+`pre_vendas_enviar` e `pre_vendas_controle` no Python usam `JARVIS_WRITE_KEY`. A chave de envio vem do adaptador (`idempotency_key`) e deve ser reenviada igual em nova tentativa. Não gere UUID novo a cada clique: isso pode duplicar se a primeira reserva ficou incerta.
 
 ## Regras
 
@@ -66,4 +71,5 @@ async function ligarPreVendasReal() {
 - Se a API estiver desligada (404), mantenha a página em exemplo **ou** mostre indisponível — não invente métricas.
 - QR Code: o Python chama `GET .../qrcode` com `JARVIS_WRITE_KEY` e mostra a imagem `base64` no painel. A chave de leitura não obtém QR.
 - A página atual troca o modo **antes** de chamar `onAlterarControle`. Em modo real use `fonteComConfirmacao`: depois da API (sucesso ou falha) o painel é recarregado do servidor. Se assumir falhar, a tela volta para IA ativa. Não use só `converterParaFonte` com callback que ignora o erro.
+- Se o envio voltar `resultado_incerto`, mostre ao operador que a mensagem pode ter saído. Não dispare outro envio automático.
 - Enquanto o SDR SENA V4 não consultar a trava, o botão Assumir pausa o registro na ponte, mas o WhatsApp Web do bot ainda pode enviar. Isso precisa ser ligado no bot, em outra tarefa.

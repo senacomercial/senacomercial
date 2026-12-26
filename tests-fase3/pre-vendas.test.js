@@ -511,7 +511,7 @@ test('regressao: autorizar repetido depois de assumir nao libera a IA', async ()
     method: 'POST',
     url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/mensagens',
     key: K.bot,
-    body: { telefone: '5511999000001', texto: 'ia', idempotency_key: 'reg-1', versao: 1 }
+    body: { telefone: '5511999000001', texto: 'ia', idempotency_key: 'aut-1', versao: 1 }
   });
   const assumir2 = await call({
     method: 'POST',
@@ -589,4 +589,163 @@ test('regressao: adaptador so confirma modo depois do servidor', async () => {
   assert.ok(recarregou);
   assert.equal(adaptador.converterParaFonte(recarregou).bots[0].leads[0].mode, 'ia');
   assert.equal(modoLocal, 'hu');
+});
+
+test('regressao: retry simultaneo depois de falha clara envia uma vez', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  evo.falharProximoEnvio(Object.assign(new Error('recusou'), { code: 'EVOLUTION_HTTP', status: 400 }), false);
+  const falha = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'retry', idempotency_key: 'k-fail' }
+  });
+  assert.equal(falha.code, 502);
+  assert.equal(evo.enviosMock().length, 0);
+  evo.atrasarEnvioMock(80);
+  const [a, b] = await Promise.all([
+    call({
+      method: 'POST',
+      url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+      key: K.write,
+      body: { texto: 'retry', idempotency_key: 'k-fail' }
+    }),
+    call({
+      method: 'POST',
+      url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+      key: K.write,
+      body: { texto: 'retry', idempotency_key: 'k-fail' }
+    })
+  ]);
+  assert.equal(evo.enviosMock().length, 1);
+  const oks = [a, b].filter(function (r) { return r.code === 200 && r.json && r.json.ok; });
+  assert.equal(oks.length, 1);
+});
+
+test('regressao: falha ambigua nao reenvia sozinha', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  evo.falharProximoEnvio(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT', ambiguo: true }), true);
+  const falha = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'talvez', idempotency_key: 'k-amb' }
+  });
+  assert.equal(falha.code, 502);
+  assert.equal(falha.json.resultado_incerto, true);
+  assert.equal(evo.enviosMock().length, 1);
+  const retry = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'talvez', idempotency_key: 'k-amb' }
+  });
+  assert.equal(retry.code, 409);
+  assert.equal(retry.json.resultado_incerto, true);
+  assert.equal(evo.enviosMock().length, 1);
+});
+
+test('regressao: registrar com outra chave nao libera reserva da IA', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  const aut = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava/autorizar',
+    key: K.bot,
+    body: { telefone: '5511999000001', idempotency_key: 'aut-ativa', versao: 1 }
+  });
+  assert.equal(aut.json.autorizado, true);
+  assert.equal(aut.json.enviar_imediatamente, true);
+  const reg = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/mensagens',
+    key: K.bot,
+    body: { telefone: '5511999000001', texto: 'outra', idempotency_key: 'outra-chave', versao: 1 }
+  });
+  assert.equal(reg.code, 200);
+  const assumir = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  assert.equal(assumir.code, 409);
+});
+
+test('regressao: reserva humana expirada fica incerta e chave nova ainda pode duplicar se o operador ignorar', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  await memoria.gravarIdempotencia('hu:sdr-sena-v4:5511999000001:presa', {
+    bot_id: 'sdr-sena-v4', conversa_id: '5511999000001', estado: 'reservado', ts: Date.now() - 120000
+  });
+  const presa = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'de novo', idempotency_key: 'presa' }
+  });
+  assert.equal(presa.code, 409);
+  assert.equal(presa.json.resultado_incerto, true);
+  assert.equal(evo.enviosMock().length, 0);
+  const mesma = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'de novo', idempotency_key: 'presa' }
+  });
+  assert.equal(mesma.code, 409);
+  assert.equal(evo.enviosMock().length, 0);
+});
+
+test('regressao: LID da IA sem telefone nao bloqueia lead novo; LID humano bloqueia', async () => {
+  await call({
+    method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook,
+    body: {
+      event: 'messages.upsert', instance: 'sdr-sena-v4',
+      data: {
+        key: { remoteJid: '999888777666555@lid', addressingMode: 'lid', fromMe: false, id: 'LID-ONLY' },
+        message: { conversation: 'so lid' },
+        messageTimestamp: 1770000000
+      }
+    }
+  });
+  const nova = await call({
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=5511999000002',
+    key: K.bot
+  });
+  assert.equal(nova.json.pode_enviar, true);
+  assert.equal(nova.json.motivo, 'conversa nova');
+
+  const lista = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas', key: K.read });
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/' + encodeURIComponent(lista.json.conversas[0].id) + '/assumir',
+    key: K.write
+  });
+  const bloqueada = await call({
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=5511999000002',
+    key: K.bot
+  });
+  assert.equal(bloqueada.json.pode_enviar, false);
+});
+
+test('regressao: adaptador reusa a mesma chave de envio enquanto o resultado for incerto', async () => {
+  const a = adaptador.chaveEnvioEstavel('sdr-sena-v4', '5511999000001', 'oi');
+  const b = adaptador.chaveEnvioEstavel('sdr-sena-v4', '5511999000001', 'oi');
+  assert.equal(a, b);
+  adaptador.liberarChaveEnvio('sdr-sena-v4', '5511999000001', 'oi');
+  const c = adaptador.chaveEnvioEstavel('sdr-sena-v4', '5511999000001', 'oi');
+  assert.notEqual(a, c);
 });

@@ -14,8 +14,9 @@ Para a trava de “Assumir conversa” valer de verdade, o bot **precisa passar 
 
 1. Consultar `GET /api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=...` **antes de cada envio**.
 2. Se a consulta falhar, expirar ou voltar `pode_enviar: false`, **não enviar** (falha fechado).
-3. Opcional e recomendado: `POST .../trava/autorizar` com a `versao` devolvida pela trava.
-4. Depois de enviar, registrar com `POST .../mensagens` e a mesma `versao`.
+3. `POST .../trava/autorizar` com a `versao` devolvida pela trava e uma `idempotency_key`.
+4. **Enviar imediatamente** depois da autorização. A reserva vale 30 segundos. Se expirar, **não enviar** e consultar a trava de novo.
+5. Depois de enviar, registrar com `POST .../mensagens`, a mesma `versao` e a **mesma** `idempotency_key` da autorização (ou `autorizacao_key`). Outra chave grava o histórico, mas **não** libera a reserva ativa.
 
 Enquanto o bot não consultar a trava, ele pode continuar enviando pelo WhatsApp Web mesmo com o humano no controle.
 
@@ -67,13 +68,17 @@ Ignorados: grupos (`@g.us`), status/broadcast (`status@broadcast`, `@broadcast`)
 
 Cada bot só grava na própria instância Evolution.
 
-Identificadores `@lid`: a Evolution v2.3.6+ pode mandar `remoteJid` como `@lid` e o telefone real em `remoteJidAlt`. A ponte unifica os dois na mesma conversa. Sem telefone resolvido, a trava por número falha fechado e o envio humano é recusado.
+Identificadores `@lid`: a Evolution v2.3.6+ pode mandar `remoteJid` como `@lid` e o telefone real em `remoteJidAlt`. A ponte unifica os dois na mesma conversa. Sem telefone resolvido, o envio humano dessa conversa é recusado.
+
+Um LID sem telefone **com a IA no controle** não impede o SDR de iniciar conversa com outro lead. Se o humano assumiu um LID ainda sem telefone, a trava de um número novo falha fechado, porque esse número pode ser a mesma pessoa.
 
 ## Assumir / devolver / corrida
 
 - `POST .../trava/autorizar` reserva o envio da IA naquela conversa.
 - Enquanto a reserva estiver ativa, `assumir` espera e, se o envio não concluir, responde 409. A transição para humano não confirma no meio do envio da IA.
-- Depois que o bot registra a mensagem, a reserva cai e o humano pode assumir.
+- A reserva só cai quando o bot registra com a **mesma** chave da autorização. Registrar com outra chave não libera o envio em andamento.
+- Depois que o bot registra a mensagem correspondente, a reserva cai e o humano pode assumir.
+- Envio humano: falha clara (HTTP 4xx) pode ser retomada com a mesma chave, de forma atômica. Timeout ou 5xx marca `resultado_incerto` e **não** reenvia sozinho. Reserva `reservado` abandonada após 30s também vira incerta. O operador precisa conferir o WhatsApp antes de mandar de novo com chave nova.
 - Repetir `autorizar` com a mesma chave **não** devolve `autorizado: true` se o humano já assumiu.
 - Assumir incrementa `versao` e põe `controle=humano` só naquela conversa.
 - A trava passa a devolver `pode_enviar: false`.
