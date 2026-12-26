@@ -45,6 +45,12 @@ Seções:
 
 O espelho grava cadastros, ajustes, estado e ocorrências na tabela financeira restrita. A ocorrência usa id `id@data-original`, sem colisão entre meses.
 
+Data efetiva da ocorrência: o `date` do ajuste tem prioridade; senão, se `raissa=true`, a sexta-feira em ou depois do vencimento; senão, o próprio vencimento. A chave continua `id@vencimento-original`. O mês do caixa segue a data efetiva, então um vencimento no sábado pode cair no mês seguinte.
+
+Complemento do mínimo da Raíssa: do mês atual até `2027-12`, se `settings.minRaissa > 0`, soma os repasses `raissa` pela data efetiva. Em `2026-11` soma também `settings.raissaPagoNov`. Se faltar mais que `0,004`, nasce a ocorrência `topup@AAAA-MM` (`cadastro_id` `topup`, saída, categoria `equipe`) com o valor faltante, vencimento e data no primeiro dia do mês seguinte. O ajuste `ov` dessa chave, se existir, é aplicado.
+
+Se arquivos ativos do formato anterior e do Caixa Sena existirem juntos, o resumo não mistura os totais: devolve `mistura: true` e um aviso. A conferência também registra `formatos-misturados`.
+
 ### Formato anterior
 
 Arquivo mensal, Markdown, com tabela. Campos: `id`, `data`, `descricao`, `cliente_fornecedor`, `categoria`, `tipo` (`entrada`/`saida`), `valor`, `vencimento`, `data_pagamento`, `status`, `recorrencia`.
@@ -58,7 +64,7 @@ Status `cancelado` permanece no arquivo. O espelho não apaga o lançamento.
 Cálculo a partir dos lançamentos ativos, válidos e não cancelados:
 
 - **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). No formato anterior, entram entradas recorrentes daquele mês. No Caixa Sena, entram entradas recorrentes ativas de categoria `clientes` ou `mensalidade`, vigentes no mês, sem `conta=pf` e sem `offbook`. Conta ausente entra no MRR, como na Overview anterior, e a ausência é sinalizada. Recorrência com `from` depois do mês de referência fica em `recorrencias_futuras`.
-- **A receber / a pagar / atrasadas**: no Caixa Sena consideram o ajuste e o status `paid`. O resumo separa PF, PJ, sem conta e o total geral.
+- **A receber / a pagar / atrasadas**: no Caixa Sena consideram a data efetiva, o ajuste e o status `paid`. O resumo separa PF, PJ, sem conta e o total geral.
 - No formato anterior, a receber continua sendo entrada sem pagamento, e atraso usa o fuso de Fortaleza.
 
 `GET /api/sena/resumo-financeiro?mes=AAAA-MM` escolhe o mês. Sem `mes`, vale o mês corrente no fuso.
@@ -181,7 +187,7 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 - O financeiro em Markdown no caminho padrão ainda precisa ser gravado pelo Financeiro; o espelho só lê o que existir.
 - `changes.watch` exige URL HTTPS pública.
 - No Hobby, o cron roda uma vez por dia, em qualquer minuto da hora marcada (UTC).
-- A conferência não corrige o Drive.
+- A conferência não corrige o Drive. Se a cópia no Neon foi alterada e o arquivo do Drive não mudou, a conferência registra `alterado-somente-no-neon` e não apaga o registro.
 - Store em memória só vale com `SENA_HIBRIDO_PERMITIR_MEMORIA=1` (testes).
 - Sem Postgres local nesta máquina, o SQL de produção foi exercitado pelo store em memória; a migração não foi aplicada no Neon real.
 - Este PR não faz deploy, merge, webhook real nem liga a automação.

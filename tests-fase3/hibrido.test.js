@@ -577,6 +577,143 @@ test('espelho do Caixa Sena fica no acesso financeiro e a conferência compara c
   assert.equal(cad.campos.amount.valor, 1001);
 });
 
+test('Raíssa cai na sexta e o complemento mensal respeita o mínimo', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  assert.equal(caixa.sextaEmOuDepois('2026-10-31'), '2026-11-06');
+  assert.equal(caixa.sextaEmOuDepois('2026-10-30'), '2026-10-30');
+  const cadastros = [{
+    id: 'repasse_raissa',
+    campos: {
+      amount: { valor: 400 },
+      tipo: { valor: 'out' },
+      cat: { valor: 'equipe' },
+      desc: { valor: 'Repasse fictício' },
+      rec: { valor: false },
+      from: { valor: '2026-10-31' },
+      raissa: { valor: true },
+      active: { valor: true },
+      conta: { valor: 'pj' },
+      client: { valor: 'Raíssa fictícia' }
+    }
+  }, {
+    id: 'repasse_comum',
+    campos: {
+      amount: { valor: 50 },
+      tipo: { valor: 'out' },
+      cat: { valor: 'software' },
+      desc: { valor: 'Fornecedor fictício' },
+      rec: { valor: false },
+      from: { valor: '2026-10-31' },
+      raissa: { ausente: true },
+      active: { valor: true },
+      conta: { valor: 'pj' }
+    }
+  }];
+  const semAjuste = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-10',
+    settings: { minRaissa: 1000, raissaPagoNov: 0 }
+  });
+  const raissa = semAjuste.find(function (o) { return o.id === 'repasse_raissa@2026-10-31'; });
+  const comum = semAjuste.find(function (o) { return o.id === 'repasse_comum@2026-10-31'; });
+  assert.equal(raissa.data, '2026-11-06');
+  assert.equal(raissa.data_original, '2026-10-31');
+  assert.equal(raissa.mes, '2026-11');
+  assert.equal(comum.data, '2026-10-31');
+  const comData = caixa.gerarOcorrencias(cadastros, [{
+    id: 'ajuste:repasse_raissa@2026-10-31',
+    chave: 'repasse_raissa@2026-10-31',
+    campos: { date: { valor: '2026-11-02' }, amount: { ausente: true }, status: { ausente: true } }
+  }], '2026-12');
+  assert.equal(comData.find(function (o) { return o.id === 'repasse_raissa@2026-10-31'; }).data, '2026-11-02');
+
+  const topOut = semAjuste.find(function (o) { return o.id === 'topup@2026-10'; });
+  assert.ok(topOut);
+  assert.equal(topOut.cadastro_id, 'topup');
+  assert.equal(topOut.tipo, 'saida');
+  assert.equal(topOut.categoria, 'equipe');
+  assert.equal(topOut.valor, 1000);
+  assert.equal(topOut.data, '2026-11-01');
+  assert.equal(topOut.vencimento, '2026-11-01');
+  const topNov = semAjuste.find(function (o) { return o.id === 'topup@2026-11'; });
+  assert.equal(topNov.valor, 600);
+
+  const comNov = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-11',
+    settings: { minRaissa: 1000, raissaPagoNov: 150 }
+  });
+  assert.equal(comNov.find(function (o) { return o.id === 'topup@2026-11'; }).valor, 450);
+
+  const ajustado = caixa.gerarOcorrencias(cadastros, [{
+    id: 'ajuste:topup@2026-10',
+    chave: 'topup@2026-10',
+    campos: { amount: { valor: 10 }, date: { valor: '2026-11-03' }, status: { valor: 'paid' } }
+  }], '2026-12', { mesAtual: '2026-10', settings: { minRaissa: 1000 } });
+  const topAj = ajustado.find(function (o) { return o.id === 'topup@2026-10'; });
+  assert.equal(topAj.valor, 10);
+  assert.equal(topAj.data, '2026-11-03');
+  assert.equal(topAj.status_caixa, 'paid');
+
+  const coberto = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-10',
+    settings: { minRaissa: 0.003 }
+  });
+  assert.equal(coberto.some(function (o) { return o.id === 'topup@2026-10'; }), false);
+});
+
+test('formatos financeiros misturados geram aviso e não somam juntos', () => {
+  const legado = md.parseFinanceiro(
+    '00-Direcao/Financeiro/2026-01.md',
+    fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md'), 'utf8')
+  );
+  const caixaParsed = md.parseFinanceiro(
+    '00-Direcao/Financeiro/2026-10.md',
+    fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8')
+  );
+  const caixaLib = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const ocs = caixaLib.gerarOcorrencias(caixaParsed.cadastros, caixaParsed.ajustes, '2026-10');
+  const resumo = md.calcularFinanceiro(legado.lancamentos.concat(ocs), Date.parse('2026-10-20T12:00:00Z'), '2026-10');
+  assert.equal(resumo.mistura, true);
+  assert.equal(resumo.mrr, null);
+  assert.equal(resumo.a_receber, null);
+  assert.match(resumo.aviso, /não mistura/);
+});
+
+test('conferência acusa alteração só no Neon e formatos misturados, sem apagar', async () => {
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const antes = (await store.listarLancamentos({ incluirInativos: true })).find(function (l) { return l.id === 'fin-fic-002'; });
+  assert.ok(antes);
+  antes.valor = 1;
+  antes.status = 'pago';
+  await store.upsertLancamento(antes);
+  const conf = await sync.conferir();
+  assert.equal(conf.ok, true);
+  const avisos = await store.listarAvisos();
+  assert.ok(avisos.some(function (a) { return a.motivo === 'alterado-somente-no-neon' && a.registro_id === 'fin-fic-002'; }));
+  const depois = (await store.listarLancamentos({ incluirInativos: true })).find(function (l) { return l.id === 'fin-fic-002'; });
+  assert.equal(depois.valor, 1);
+  assert.equal(depois.inativo, false);
+
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  drive.add({
+    id: 'file-caixa-mistura',
+    name: '2026-10.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: out,
+    md5Checksum: 'md5-caixa-mistura',
+    modifiedTime: '2026-10-01T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  await sync.conferir();
+  const avisos2 = await store.listarAvisos();
+  assert.ok(avisos2.some(function (a) { return a.motivo === 'formatos-misturados'; }));
+  const resumo = await call('resumo-financeiro', { key: K.fin, qs: '?mes=2026-10' });
+  assert.equal(resumo.code, 200);
+  assert.equal(resumo.json.resumo.mistura, true);
+  assert.equal(resumo.json.resumo.mrr, null);
+});
+
 test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {
   const cfg = require(path.join(raiz, 'lib/sena-hibrido-config'));
   assert.equal(cfg.databaseUrl(), '');
