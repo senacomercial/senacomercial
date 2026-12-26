@@ -131,6 +131,7 @@ function montarCofreFicticio(drive, raizId) {
 
   arquivo('file-tar', 'Tarefas-Pendentes.md', 'pasta-00', '00-Direcao/Tarefas-Pendentes.md');
   arquivo('file-fin', '2026-01.md', 'pasta-fin', '00-Direcao/Financeiro/2026-01.md');
+  arquivo('file-fin-fev', '2026-02.md', 'pasta-fin', '00-Direcao/Financeiro/2026-02.md');
   arquivo('file-alfa', 'CLAUDE.md', 'pasta-alfa', '02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md');
   arquivo('file-beta', 'CLAUDE.md', 'pasta-beta', '02-Projetos/Marca-Ficticia-Beta/CLAUDE.md');
   arquivo('file-skill', 'nao-espelhar.md', 'pasta-skills', '.claude/skills/nao-espelhar.md');

@@ -1,0 +1,229 @@
+// Rotas da arquitetura híbrida. Só respondem com SENA_HIBRIDO_ATIVO=1.
+// Financeiro exige chave própria. Logs sem corpo, token ou connection string.
+
+const crypto = require('crypto');
+const cfg = require('./sena-hibrido-config');
+const md = require('./sena-hibrido-md');
+const { getStore } = require('./sena-hibrido-db');
+const sync = require('./sena-hibrido-sync');
+const { logFalhaJarvis } = require('./jarvis-log');
+
+const MAX_TEXTO = 20000;
+
+function send(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(obj));
+}
+
+async function readBody(req) {
+  let body = req.body;
+  if (body === undefined) {
+    body = await new Promise(function (resolve) {
+      let data = '';
+      req.on('data', function (c) { data += c; if (data.length > 1e6) req.destroy(); });
+      req.on('end', function () { resolve(data); });
+      req.on('error', function () { resolve(''); });
+    });
+  }
+  if (Buffer.isBuffer(body)) body = body.toString('utf8');
+  if (typeof body === 'string') {
+    try { return JSON.parse(body || '{}'); } catch (e) { return null; }
+  }
+  return body && typeof body === 'object' ? body : null;
+}
+
+function safeId(id) {
+  return String(id || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 120);
+}
+
+function temLeitura(token) {
+  const k = cfg.chaves();
+  return cfg.chaveOk(token, k.read) || cfg.chaveOk(token, k.write) || cfg.chaveOk(token, cfg.env('JARVIS_READ_KEY'));
+}
+
+function temEscrita(token) {
+  const k = cfg.chaves();
+  if (cfg.chaveOk(token, k.write)) return true;
+  const bots = [
+    'JARVIS_BOT_KEY_SDR_SENA_V4',
+    'JARVIS_BOT_KEY_MAVIS',
+    'JARVIS_BOT_KEY_ORQUESTRADOR',
+    'JARVIS_BOT_KEY_FINANCEIRO',
+    'JARVIS_WRITE_KEY'
+  ];
+  return bots.some(function (nome) { return cfg.chaveOk(token, cfg.env(nome)); });
+}
+
+function temFinanceiro(token) {
+  const k = cfg.chaves();
+  return cfg.chaveOk(token, k.financeiro) || cfg.chaveOk(token, cfg.env('JARVIS_BOT_KEY_FINANCEIRO')) || cfg.chaveOk(token, cfg.env('JARVIS_PAINEL_KEY_FINANCEIRO'));
+}
+
+function temAdmin(token) {
+  const k = cfg.chaves();
+  return cfg.chaveOk(token, k.admin) || cfg.chaveOk(token, k.conferencia);
+}
+
+function armazenamentoOk() {
+  return cfg.usarMemoria() || Boolean(cfg.databaseUrl());
+}
+
+async function postItem(req, res, tipo) {
+  const body = await readBody(req);
+  if (!body || typeof body !== 'object') return send(res, 400, { ok: false, erro: 'JSON invalido' });
+  const id = safeId(body.id) || crypto.randomBytes(8).toString('hex');
+  const bot = String(body.bot || body.bot_id || '').slice(0, 80);
+  if (!bot) return send(res, 400, { ok: false, erro: 'informe bot' });
+  const texto = typeof body.texto === 'string' ? body.texto.slice(0, MAX_TEXTO) : '';
+  if ((tipo === 'mensagem' || tipo === 'resposta') && !texto.trim()) {
+    return send(res, 400, { ok: false, erro: 'envie texto' });
+  }
+  const item = {
+    id: id,
+    bot_id: bot,
+    conversa_id: safeId(body.conversa_id || ''),
+    texto: texto,
+    dados: body.dados && typeof body.dados === 'object' ? body.dados : {},
+    ts: Date.now()
+  };
+  const store = getStore();
+  let r;
+  if (tipo === 'mensagem') r = await store.inserirMensagem(item);
+  else if (tipo === 'disparo') r = await store.inserirDisparo(item);
+  else r = await store.inserirResposta(item);
+  return send(res, 200, { ok: true, id: r.item.id, duplicado: r.duplicado, ts: r.item.ts });
+}
+
+async function getItens(req, res, tipo) {
+  const url = new URL(req.url, 'http://x');
+  const desde = Number(url.searchParams.get('desde') || 0) || 0;
+  const store = getStore();
+  let itens;
+  if (tipo === 'mensagem') itens = await store.listarMensagens(desde);
+  else if (tipo === 'disparo') itens = await store.listarDisparos(desde);
+  else itens = await store.listarRespostas(desde);
+  return send(res, 200, { ok: true, agora: Date.now(), itens: itens });
+}
+
+async function handle(req, res, acao) {
+  const method = req.method || 'GET';
+  if (method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
+
+  if (!cfg.ativo()) {
+    return send(res, 404, { ok: false, erro: 'rota inexistente' });
+  }
+
+  const token = cfg.bearer(req);
+
+  try {
+    if (acao === 'saude' && method === 'GET') {
+      return send(res, 200, {
+        ok: true,
+        ativo: true,
+        armazenamento: armazenamentoOk(),
+        drive: Boolean(cfg.env('GOOGLE_DRIVE_ACCESS_TOKEN') || (cfg.env('GOOGLE_SERVICE_ACCOUNT_EMAIL') && cfg.env('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY')) || global.__senaDriveMock)
+      });
+    }
+
+    if (acao === 'drive-webhook' && (method === 'POST' || method === 'GET')) {
+      const r = await sync.processarWebhook(req.headers || {});
+      if (!r.ok) return send(res, r.status || 401, { ok: false, erro: r.erro || 'nao autorizado' });
+      return send(res, 200, { ok: true, duplicado: Boolean(r.duplicado) });
+    }
+
+    if (!armazenamentoOk()) {
+      return send(res, 503, { ok: false, erro: 'armazenamento nao configurado' });
+    }
+
+    if (acao === 'mensagens' && method === 'POST') {
+      if (!temEscrita(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await postItem(req, res, 'mensagem');
+    }
+    if (acao === 'mensagens' && method === 'GET') {
+      if (!temLeitura(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await getItens(req, res, 'mensagem');
+    }
+    if (acao === 'disparos' && method === 'POST') {
+      if (!temEscrita(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await postItem(req, res, 'disparo');
+    }
+    if (acao === 'disparos' && method === 'GET') {
+      if (!temLeitura(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await getItens(req, res, 'disparo');
+    }
+    if (acao === 'respostas' && method === 'POST') {
+      if (!temEscrita(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await postItem(req, res, 'resposta');
+    }
+    if (acao === 'respostas' && method === 'GET') {
+      if (!temLeitura(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      return await getItens(req, res, 'resposta');
+    }
+
+    if (acao === 'tarefas' && method === 'GET') {
+      if (!temLeitura(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const itens = await getStore().listarTarefas();
+      return send(res, 200, { ok: true, tarefas: itens });
+    }
+    if (acao === 'clientes' && method === 'GET') {
+      if (!temLeitura(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const itens = await getStore().listarClientes();
+      return send(res, 200, { ok: true, clientes: itens });
+    }
+    if (acao === 'financeiro' && method === 'GET') {
+      if (!temFinanceiro(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const itens = await getStore().listarLancamentos({ incluirInativos: true });
+      return send(res, 200, { ok: true, lancamentos: itens });
+    }
+    if (acao === 'resumo-financeiro' && method === 'GET') {
+      if (!temFinanceiro(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const itens = await getStore().listarLancamentos();
+      return send(res, 200, { ok: true, resumo: md.calcularFinanceiro(itens) });
+    }
+    if (acao === 'dessincronias' && method === 'GET') {
+      if (!temLeitura(token) && !temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const avisos = await getStore().listarAvisos();
+      const publicos = avisos.filter(function (a) { return a.tipo !== 'financeiro'; });
+      return send(res, 200, { ok: true, avisos: publicos });
+    }
+    if (acao === 'dessincronias-financeiro' && method === 'GET') {
+      if (!temFinanceiro(token) && !temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const avisos = await getStore().listarAvisos();
+      return send(res, 200, { ok: true, avisos: avisos.filter(function (a) { return a.tipo === 'financeiro'; }) });
+    }
+
+    if (acao === 'carga' && method === 'POST') {
+      if (!temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const r = await sync.cargaInicial();
+      if (r.ocupado) return send(res, 409, { ok: false, erro: 'sincronizacao em andamento' });
+      return send(res, 200, r);
+    }
+    if (acao === 'canal' && method === 'POST') {
+      if (!temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const r = await sync.criarOuRenovarCanal();
+      if (r.ocupado) return send(res, 409, { ok: false, erro: 'sincronizacao em andamento' });
+      return send(res, 200, r);
+    }
+    if (acao === 'conferencia' && method === 'POST') {
+      if (!temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const r = await sync.conferir();
+      if (r.ocupado) return send(res, 409, { ok: false, erro: 'sincronizacao em andamento' });
+      return send(res, 200, r);
+    }
+    if (acao === 'puxar' && method === 'POST') {
+      if (!temAdmin(token)) return send(res, 401, { ok: false, erro: 'nao autorizado' });
+      const r = await sync.puxarMudancas();
+      if (r.ocupado) return send(res, 409, { ok: false, erro: 'sincronizacao em andamento' });
+      return send(res, 200, r);
+    }
+
+    return send(res, 404, { ok: false, erro: 'rota inexistente' });
+  } catch (e) {
+    logFalhaJarvis('sena-hibrido ' + (acao || ''), e);
+    return send(res, 500, { ok: false, erro: 'falha interna' });
+  }
+}
+
+module.exports = { handle, ativo: cfg.ativo };

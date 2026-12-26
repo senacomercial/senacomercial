@@ -36,4 +36,4 @@ as rotas `/api/jarvis/*` gravam no neon postgres. configure `JARVIS_DATABASE_URL
 
 o canal em tempo real (lote dos bots + SSE para a Galisteu) fica em `docs/jarvis-tempo-real.md`. nasce desligado: só responde com `JARVIS_TEMPO_REAL_ATIVO=1`.
 
-a arquitetura híbrida (Cofre no Drive → cópia no Neon, dados quentes das IAs) fica em `docs/sena-hibrido.md`. nasce desligada: só responde com `SENA_HIBRIDO_ATIVO=1`.
+a arquitetura híbrida (Cofre no Drive → cópia no Neon, dados quentes das IAs) fica em `docs/sena-hibrido.md`. nasce desligada: só responde com `SENA_HIBRIDO_ATIVO=1`. A automação de canal e conferência também nasce desligada (`SENA_HIBRIDO_AUTOMACAO_ATIVA`).

@@ -2,7 +2,7 @@
 
 O repositório **não contém** `CLAUDE.md`. O contrato do Cofre foi lido em `Agency-Machine/CLAUDE.md` no Google Drive da conta `airton@senacomercial.com`. As rotas `/api/jarvis/*` (PR #26 Neon e PR #28 tempo real) permanecem iguais.
 
-Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **não** cria cron, **não** publica o site e **não** roda migração no Neon de produção.
+Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **não** liga a automação, **não** publica o site e **não** roda migração no Neon de produção.
 
 ## Decisão
 
@@ -10,6 +10,8 @@ Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **
 - O **Neon** `sena-dashboard-db` guarda os dados quentes das IAs (mensagens, disparos, respostas) e uma **cópia somente leitura** do Cofre.
 - O espelho é de **mão única**: Drive → Neon. Divergência gera aviso. Nada é escrito de volta no Drive.
 - Tabelas novas com prefixo `sena_`. As tabelas do dashboard de clientes (`Client`, `ClientMessage`, `User`…) e as do Jarvis **não são alteradas**.
+- A API **não** cria tabela sozinha. Aplique a migração revisada antes de ligar.
+- Conexão do híbrido: só `SENA_HIBRIDO_DATABASE_URL`. Financeiro: só `SENA_FINANCEIRO_DATABASE_URL`. Sem fallback para `JARVIS_DATABASE_URL` nem `DATABASE_URL`.
 
 ## O que entra no espelho
 
@@ -21,22 +23,28 @@ Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **
 
 Não espelha `.claude/`, skills, `.git`, credenciais, `.env` nem arquivo fora desses tipos.
 
-Arquivo removido, na lixeira ou movido para `_backup/` fica **inativo** na cópia. A linha continua no Neon.
+Arquivo removido, na lixeira ou movido para `_backup/` fica **inativo** na cópia. Tarefa ou lançamento que some do arquivo também fica inativo. A linha continua no Neon.
+
+Se um aviso do Drive chega no meio de outra sincronização, a marca `pending` fica gravada. Ao terminar, a sincronização busca de novo. Reenvio do mesmo aviso, com pendência aberta, também dispara a busca. A conferência compara conteúdo, hash e registros; mudança perdida aparece como aviso.
 
 ## Formato do financeiro
 
 Arquivo mensal, Markdown, com tabela. Campos: `id`, `data`, `descricao`, `cliente_fornecedor`, `categoria`, `tipo` (`entrada`/`saida`), `valor`, `vencimento`, `data_pagamento`, `status`, `recorrencia`.
 
+Aceita valor brasileiro (`1.500,00` ou `R$ 1.500,00`) e ponto decimal (`1500.00`). Tipo vazio ou valor inválido **não** vira entrada: o lançamento fica gravado, sai das somas e gera aviso `lancamento-invalido`.
+
 Também aceita blocos `### id` com linhas `- campo: valor`.
 
 Status `cancelado` permanece no arquivo. O espelho não apaga o lançamento.
 
-Cálculo a partir dos lançamentos ativos e não cancelados:
+Cálculo a partir dos lançamentos ativos, válidos e não cancelados:
 
-- **MRR**: soma mensalizada das entradas recorrentes (`mensal`, `anual/12`, `trimestral/3`, `semanal*52/12`)
+- **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). Entram apenas entradas recorrentes daquele mês. A mesma mensalidade em janeiro e fevereiro não se soma.
 - **A receber**: entradas sem `data_pagamento` e sem status `pago`
 - **A pagar**: saídas nas mesmas condições
-- **Atrasadas**: vencimento anterior a hoje (UTC) e ainda não pagas
+- **Atrasadas**: vencimento anterior a hoje em `America/Fortaleza` e ainda não pagas
+
+`GET /api/sena/resumo-financeiro?mes=AAAA-MM` escolhe o mês. Sem `mes`, vale o mês corrente no fuso.
 
 Exemplo fictício: `exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md`.
 
@@ -47,53 +55,75 @@ Clientes: o `CLAUDE.md` da marca pode trazer `cliente_status: ativo|inativo`. Se
 | Rota | Auth | Função |
 | --- | --- | --- |
 | `GET /api/sena/saude` | nenhuma | diz se o recurso está ligado |
-| `POST/GET /api/sena/mensagens` | escrita / leitura | dados quentes das IAs |
+| `POST/GET /api/sena/mensagens` | `SENA_HIBRIDO_WRITE_KEY` / leitura | dados quentes das IAs |
 | `POST/GET /api/sena/disparos` | escrita / leitura | idem |
 | `POST/GET /api/sena/respostas` | escrita / leitura | idem; não substitui `/api/jarvis/respostas` |
 | `GET /api/sena/tarefas` | leitura | cópia das tarefas |
 | `GET /api/sena/clientes` | leitura | cópia dos clientes |
-| `GET /api/sena/financeiro` | chave financeira | lançamentos, inclusive cancelados |
-| `GET /api/sena/resumo-financeiro` | chave financeira | MRR, a receber, a pagar, atrasadas |
-| `GET /api/sena/dessincronias` | leitura | avisos de tarefas e clientes para a Galisteu |
-| `GET /api/sena/dessincronias-financeiro` | chave financeira | avisos do financeiro |
+| `GET /api/sena/financeiro` | `SENA_FINANCEIRO_READ_KEY` | lançamentos, inclusive cancelados |
+| `GET /api/sena/resumo-financeiro` | chave financeira | MRR do mês, a receber, a pagar, atrasadas |
+| `GET /api/sena/dessincronias` | leitura ou conferência | avisos de tarefas e clientes para a Galisteu |
+| `GET /api/sena/dessincronias-financeiro` | chave financeira ou conferência | avisos do financeiro |
 | `POST /api/sena/drive-webhook` | token do canal (`X-Goog-Channel-Token`) | recebe o push da Drive API |
 | `POST /api/sena/carga` | admin | carga inicial |
 | `POST /api/sena/canal` | admin | cria ou renova o `changes.watch` |
 | `POST /api/sena/puxar` | admin | busca mudanças agora |
-| `POST /api/sena/conferencia` | admin | compara Drive e Neon |
+| `POST /api/sena/conferencia` | `SENA_CONFERENCIA_KEY` ou admin | compara Drive e Neon |
+| `GET /api/sena/cron-canal` | `CRON_SECRET` | renovação automática, só com automação ligada |
+| `GET /api/sena/cron-conferencia` | `CRON_SECRET` | conferência automática, só com automação ligada |
 
-A chave de leitura geral **não** lê financeiro. `JARVIS_READ_KEY` pode ler tarefas, clientes e avisos não financeiros, para a Galisteu reaproveitar a chave que já usa. A escrita aceita `SENA_HIBRIDO_WRITE_KEY` ou as chaves de bot já usadas no Jarvis.
+A chave de leitura geral **não** lê financeiro. As chaves de bot do Jarvis, inclusive a do Financeiro, **não** gravam mensagens, disparos nem respostas deste recurso: elas autenticam outro canal. A chave de conferência **não** faz carga, canal nem puxar.
 
 POST de mensagem/disparo/resposta é idempotente pelo `id`.
+
+## Automação
+
+`vercel.json` declara dois crons diários (limite do plano Hobby: no máximo uma vez por dia, precisão na hora UTC):
+
+- `0 6 * * *` → `/api/sena/cron-canal`
+- `0 7 * * *` → `/api/sena/cron-conferencia`
+
+A Vercel só dispara cron em produção. Mesmo assim o handler **não executa** enquanto `SENA_HIBRIDO_ATIVO` ou `SENA_HIBRIDO_AUTOMACAO_ATIVA` não forem `1`, e exige `CRON_SECRET`. Sem o secret, responde 401.
+
+O TTL padrão do canal passou a 6 dias, para a renovação diária caber no teto de 7 dias do Drive e na folga do cron diário.
+
+Este PR **não** liga a automação e **não** configura `CRON_SECRET` na Vercel.
 
 ## Variáveis de ambiente
 
 Obrigatórias só na ativação:
 
 - `SENA_HIBRIDO_ATIVO=1`
-- `SENA_HIBRIDO_DATABASE_URL` ou `JARVIS_DATABASE_URL` ou `DATABASE_URL`
+- `SENA_HIBRIDO_DATABASE_URL` — papel restrito, só tabelas `sena_` gerais
+- `SENA_FINANCEIRO_DATABASE_URL` — papel separado, só `sena_cofre_financeiro` (e o mínimo para o sync gravar essa tabela)
 - `SENA_HIBRIDO_READ_KEY`
 - `SENA_HIBRIDO_WRITE_KEY`
 - `SENA_FINANCEIRO_READ_KEY`
 - `SENA_HIBRIDO_ADMIN_KEY`
+- `SENA_CONFERENCIA_KEY`
 - `SENA_DRIVE_WEBHOOK_TOKEN`
 - `SENA_DRIVE_WEBHOOK_URL` (HTTPS público, ex. `https://senacomercial.vercel.app/api/sena/drive-webhook`)
 - `GOOGLE_SERVICE_ACCOUNT_EMAIL` e `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, ou `GOOGLE_DRIVE_ACCESS_TOKEN`
+
+Para a automação, depois da revisão:
+
+- `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`
+- `CRON_SECRET`
 
 A service account precisa de leitura na pasta do Cofre. Escopo usado: `drive.readonly`.
 
 Opcionais:
 
-- `SENA_FINANCEIRO_DATABASE_URL` — URL de um papel que só lê/escreve `sena_cofre_financeiro`
-- `SENA_CONFERENCIA_KEY` — se vazia, a conferência usa a chave admin
 - `SENA_COFRE_RAIZ_ID`
 - `SENA_COFRE_FINANCEIRO_PREFIXO` (padrão `00-Direcao/Financeiro`)
 - `SENA_COFRE_FINANCEIRO_ARQUIVO` (regex do nome, padrão `^\d{4}-\d{2}\.md$`)
 - `SENA_COFRE_CLIENTES_PREFIXO`
 - `SENA_COFRE_TAREFAS_PREFIXOS`
 - `SENA_COFRE_TAREFAS_NOMES`
-- `SENA_DRIVE_CANAL_TTL_MS` (padrão 24 h)
+- `SENA_DRIVE_CANAL_TTL_MS` (padrão 6 dias)
 - `SENA_HIBRIDO_LOCK_MS`
+- `SENA_HIBRIDO_FUSO` (padrão `America/Fortaleza`)
+- `SENA_HIBRIDO_MES_REF` (`AAAA-MM`, só para teste)
 
 Chaves, tokens e senhas **somente** por variável de ambiente.
 
@@ -111,30 +141,32 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 ## Como desligar
 
 - Deixe `SENA_HIBRIDO_ATIVO` vazio ou diferente de `1`. As rotas `/api/sena/*` respondem `404`.
+- Deixe `SENA_HIBRIDO_AUTOMACAO_ATIVA` diferente de `1` para os crons não renovarem canal nem conferirem.
 - `/api/jarvis/*` não muda.
-- Depois de ter ligado: remova a flag, peça para expirar o canal do Drive e faça redeploy. As tabelas `sena_` ficam; nada é apagado.
+- Depois de ter ligado: remova as flags, peça para expirar o canal do Drive e faça redeploy. As tabelas `sena_` ficam; nada é apagado.
 
 ## Passos de ativação (não executar neste PR)
 
 1. Revisar o PR.
-2. Aplicar `migrations/20261226_sena_hibrido.sql` primeiro num branch/banco de teste do Neon. Não aplicar em produção a partir daqui.
-3. Opcional: revisar `migrations/20261226_sena_hibrido_papeis.sql` e criar papéis com senha fora do git.
-4. Configurar as variáveis na Vercel **depois** da revisão. Este trabalho não configura a Vercel.
+2. Aplicar `migrations/20261226_sena_hibrido.sql` primeiro num branch/banco de teste do Neon. A API não cria tabela sozinha.
+3. Aplicar os papéis de `migrations/20261226_sena_hibrido_papeis.sql` com senha fora do git. O papel geral **não** recebe GRANT em `sena_cofre_financeiro`.
+4. Configurar as variáveis dedicadas na Vercel **depois** da revisão. Este trabalho não configura a Vercel.
 5. Ligar `SENA_HIBRIDO_ATIVO=1` só no ambiente autorizado.
 6. `POST /api/sena/carga` com a chave admin.
-7. `POST /api/sena/canal` para o `changes.watch`. O canal expira (padrão 24 h). Renovar com o mesmo POST. **Não** há cron em `vercel.json`.
-8. Agendar a conferência por um meio externo autorizado, chamando `POST /api/sena/conferencia`. Sem isso, a conferência só roda quando alguém chama o endpoint.
+7. `POST /api/sena/canal` para o `changes.watch`.
+8. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem.
 9. Conferir `GET /api/sena/dessincronias` na Galisteu.
 
 ## Limitações
 
 - O `CLAUDE.md` atual das marcas nem sempre traz `cliente_status`. O fallback usa a tabela de projetos.
 - O financeiro em Markdown no caminho padrão ainda precisa ser gravado pelo Financeiro; o espelho só lê o que existir.
-- `changes.watch` exige URL HTTPS pública e renovação antes de expirar.
+- `changes.watch` exige URL HTTPS pública.
+- No Hobby, o cron roda uma vez por dia, em qualquer minuto da hora marcada (UTC).
 - A conferência não corrige o Drive.
 - Store em memória só vale com `SENA_HIBRIDO_PERMITIR_MEMORIA=1` (testes).
 - Sem Postgres local nesta máquina, o SQL de produção foi exercitado pelo store em memória; a migração não foi aplicada no Neon real.
-- Este PR não faz deploy, merge, webhook real nem cron.
+- Este PR não faz deploy, merge, webhook real nem liga a automação.
 
 ## Arquivos
 
@@ -145,4 +177,5 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 - `exemplos/cofre-ficticio/`
 - `tests-fase3/hibrido.test.js`
 - `tests-fase3/drive-mock.js`
-- `_backup/sena-hibrido-2026-12-26/` — cópia de `README.md`, `package.json` e `vercel.json` antes da alteração
+- `_backup/sena-hibrido-2026-12-26/`
+- `_backup/sena-hibrido-revisao-2026-12-26/`

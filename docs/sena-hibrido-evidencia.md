@@ -6,26 +6,19 @@ Comando:
 npm test
 ```
 
-Resultado em 2026-12-26, só com Drive simulado, store em memória e dados fictícios de `exemplos/cofre-ficticio/`:
+Resultado em 2026-12-26, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 48 testes, 46 ok, 2 pulados (Postgres local indisponível nesta máquina), 0 falha
+- Node: 55 testes, 53 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
-Os 14 testes novos cobrem:
+Regressões da revisão do PR #29:
 
-- recurso desligado por padrão (`404`)
-- `/api/jarvis/saude` inalterado
-- parser financeiro, MRR, a receber, atrasadas e lançamento cancelado
-- recusa de skill fora do escopo
-- carga inicial
-- chave geral sem acesso ao financeiro
-- mensagens, disparos e respostas idempotentes
-- webhook autenticado, evento repetido e token inválido
-- evento fora de ordem
-- lixeira e `_backup` marcam inativo sem apagar
-- conferência com aviso e sem escrita no Drive
-- lock de concorrência
-- criação e renovação do canal
-- migração aditiva
+- webhook durante lock não perde mudança; conferência acusa até sincronizar
+- tarefa e lançamento retirados do arquivo ficam inativos
+- MRR de janeiro e fevereiro não se soma
+- valor `1.500,00`, tipo inválido e atraso em America/Fortaleza
+- chave de conferência não faz carga; chave Jarvis Financeiro não grava IA
+- cron inerte sem `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`
+- conexão não cai para `JARVIS_DATABASE_URL` nem `DATABASE_URL`
 
-Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado.
+Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.
