@@ -29,6 +29,24 @@ Se um aviso do Drive chega no meio de sincronização, conferência, carga inici
 
 ## Formato do financeiro
 
+O espelho lê dois formatos no mesmo caminho `00-Direcao/Financeiro/AAAA-MM.md`.
+
+### Caixa Sena
+
+Cabeçalho YAML: `tipo: financeiro`, `projeto`, `status`, `mes`, `moeda`, `fonte`, `gerado_em_brt`.
+
+Seções:
+
+- `## Cadastros` — cada cadastro uma vez, no mês do `from`. Células em JSON. `null` é vazio. `__ausente__` é campo que não existia no original. `|` dentro da célula vem como `\|`.
+- `## Ajustes por ocorrência` — chave `id@data`. Podem estar em mês diferente do cadastro. Alteram valor, data ou status daquela ocorrência.
+- `## Estado geral do Caixa Sena` — JSON gravado uma vez, no primeiro mês.
+
+`tipo` é `in`/`out`. `rec=true` repete no dia `day`, de `from` até `to` (`to` ausente = sem fim). Item sem recorrência ocorre em `from`. `conta` fica exatamente `pf`, `pj` ou ausente. `active=false` inativa. `offbook=true` fica fora do caixa.
+
+O espelho grava cadastros, ajustes, estado e ocorrências na tabela financeira restrita. A ocorrência usa id `id@data-original`, sem colisão entre meses.
+
+### Formato anterior
+
 Arquivo mensal, Markdown, com tabela. Campos: `id`, `data`, `descricao`, `cliente_fornecedor`, `categoria`, `tipo` (`entrada`/`saida`), `valor`, `vencimento`, `data_pagamento`, `status`, `recorrencia`.
 
 Aceita valor brasileiro (`1.500,00` ou `R$ 1.500,00`) e ponto decimal (`1500.00`). Tipo vazio ou valor inválido **não** vira entrada: o lançamento fica gravado, sai das somas e gera aviso `lancamento-invalido`.
@@ -39,14 +57,13 @@ Status `cancelado` permanece no arquivo. O espelho não apaga o lançamento.
 
 Cálculo a partir dos lançamentos ativos, válidos e não cancelados:
 
-- **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). Entram apenas entradas recorrentes daquele mês. A mesma mensalidade em janeiro e fevereiro não se soma.
-- **A receber**: entradas sem `data_pagamento` e sem status `pago`
-- **A pagar**: saídas nas mesmas condições
-- **Atrasadas**: vencimento anterior a hoje em `America/Fortaleza` e ainda não pagas
+- **MRR**: só o mês de referência (padrão: mês atual em `America/Fortaleza`). No formato anterior, entram entradas recorrentes daquele mês. No Caixa Sena, entram entradas recorrentes ativas de categoria `clientes` ou `mensalidade`, vigentes no mês, sem `conta=pf` e sem `offbook`. Conta ausente entra no MRR, como na Overview anterior, e a ausência é sinalizada. Recorrência com `from` depois do mês de referência fica em `recorrencias_futuras`.
+- **A receber / a pagar / atrasadas**: no Caixa Sena consideram o ajuste e o status `paid`. O resumo separa PF, PJ, sem conta e o total geral.
+- No formato anterior, a receber continua sendo entrada sem pagamento, e atraso usa o fuso de Fortaleza.
 
 `GET /api/sena/resumo-financeiro?mes=AAAA-MM` escolhe o mês. Sem `mes`, vale o mês corrente no fuso.
 
-Exemplo fictício: `exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md`.
+Exemplos fictícios: `exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md` (formato anterior) e `exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/` (Caixa Sena).
 
 Clientes: o `CLAUDE.md` da marca pode trazer `cliente_status: ativo|inativo`. Se faltar, o espelho lê a coluna Status da tabela de projetos. Hoje vários arquivos usam `status: aprovado` no cabeçalho (status do documento, não do cliente).
 
@@ -60,7 +77,7 @@ Clientes: o `CLAUDE.md` da marca pode trazer `cliente_status: ativo|inativo`. Se
 | `POST/GET /api/sena/respostas` | escrita / leitura | idem; não substitui `/api/jarvis/respostas` |
 | `GET /api/sena/tarefas` | leitura | cópia das tarefas |
 | `GET /api/sena/clientes` | leitura | cópia dos clientes |
-| `GET /api/sena/financeiro` | `SENA_FINANCEIRO_READ_KEY` | lançamentos, inclusive cancelados |
+| `GET /api/sena/financeiro` | `SENA_FINANCEIRO_READ_KEY` | lançamentos, cadastros, ajustes e estado geral |
 | `GET /api/sena/resumo-financeiro` | chave financeira | MRR do mês, a receber, a pagar, atrasadas |
 | `GET /api/sena/dessincronias` | leitura ou conferência | avisos de tarefas e clientes para a Galisteu |
 | `GET /api/sena/dessincronias-financeiro` | chave financeira ou conferência | avisos do financeiro |

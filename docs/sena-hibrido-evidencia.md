@@ -8,7 +8,7 @@ npm test
 
 Resultado em 2026-12-26, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 58 testes, 56 ok, 2 pulados (Postgres local indisponível), 0 falha
+- Node: 60 testes, 58 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
 Regressões da revisão do PR #29:
@@ -23,5 +23,6 @@ Regressões da revisão do PR #29:
 - aviso durante a conferência aplica a mudança
 - aviso durante a carga inicial aplica a mudança
 - conferência diária recupera mudança que ficou sem aplicar
+- Caixa Sena: null versus ausente, pipe escapado, ocorrência com ajuste em outro mês, MRR sem PF/offbook, totais por conta
 
 Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.

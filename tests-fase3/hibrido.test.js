@@ -486,6 +486,97 @@ test('conferência diária recupera mudança que ficou sem aplicar', async () =>
   process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
 });
 
+test('formato Caixa Sena distingue null de ausente, escapa pipe e gera ocorrências', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  const nov = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-11.md'), 'utf8');
+  const a = md.parseFinanceiro('00-Direcao/Financeiro/2026-10.md', out);
+  const b = md.parseFinanceiro('00-Direcao/Financeiro/2026-11.md', nov);
+  assert.equal(a.formato, 'caixa');
+  const cad = a.cadastros.find(function (c) { return c.id === 'teste_1'; });
+  assert.equal(cad.campos.to.ausente, true);
+  assert.equal(cad.campos.conta.valor, 'pj');
+  const aj = a.ajustes.find(function (x) { return x.chave === 'teste_1@2026-10-10'; });
+  assert.equal(aj.campos.amount.ausente, true);
+  assert.equal(aj.campos.sure.nulo, true);
+  assert.equal(aj.campos.sure.valor, null);
+  const pipe = a.cadastros.find(function (c) { return c.id === 'teste_pipe'; });
+  assert.equal(pipe.campos.desc.valor, 'Item com | no texto');
+  assert.equal(a.estado.dados.v, 3);
+  assert.equal(a.estado.dados.itemCount, 6);
+  const ocs = caixa.gerarOcorrencias(a.cadastros.concat(b.cadastros), a.ajustes.concat(b.ajustes), '2026-12');
+  const outNov = ocs.find(function (o) { return o.id === 'teste_1@2026-11-10'; });
+  const outOut = ocs.find(function (o) { return o.id === 'teste_1@2026-10-10'; });
+  assert.ok(outOut && outNov);
+  assert.notEqual(outOut.id, outNov.id);
+  assert.equal(outOut.status_caixa, 'paid');
+  assert.equal(outOut.data, '2026-10-11');
+  assert.equal(outNov.valor, 1100);
+  const resumoOut = md.calcularFinanceiro(ocs, Date.parse('2026-10-20T12:00:00Z'), '2026-10');
+  assert.equal(resumoOut.mrr, 1400);
+  assert.ok(resumoOut.contas_ausentes_no_mrr.indexOf('teste_sem') !== -1);
+  assert.ok(resumoOut.recorrencias_futuras.some(function (f) { return f.id === 'teste_futuro'; }));
+  assert.equal(resumoOut.a_pagar_por_conta.pf, 200);
+  const resumoNov = md.calcularFinanceiro(ocs, Date.parse('2026-11-20T12:00:00Z'), '2026-11');
+  assert.equal(resumoNov.mrr, 1500);
+  assert.equal(resumoNov.a_receber_por_conta.pj >= 1100, true);
+});
+
+test('espelho do Caixa Sena fica no acesso financeiro e a conferência compara cadastro', async () => {
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  drive.add({
+    id: 'file-caixa-out',
+    name: '2026-10.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: out,
+    md5Checksum: 'md5-caixa-out',
+    modifiedTime: '2026-10-01T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const bruto = await store.listarFinanceiroBruto({ incluirInativos: true });
+  assert.ok(bruto.some(function (x) { return x.especie === 'cadastro' && x.id === 'teste_1' && x.campos.to.ausente === true; }));
+  assert.ok(bruto.some(function (x) { return x.especie === 'ajuste' && x.chave === 'teste_1@2026-10-10' && x.campos.sure && x.campos.sure.nulo === true; }));
+  assert.ok(bruto.some(function (x) { return x.especie === 'estado' && x.dados && x.dados.v === 3; }));
+  const negado = await call('financeiro', { key: K.read });
+  assert.equal(negado.code, 401);
+  const ok = await call('financeiro', { key: K.fin });
+  assert.equal(ok.code, 200);
+  assert.ok(ok.json.cadastros.length >= 1);
+  const avisosGerais = await call('dessincronias', { key: K.read });
+  assert.ok(!(avisosGerais.json.avisos || []).some(function (a) { return a.tipo === 'financeiro'; }));
+
+  drive.mutate('file-caixa-out', {
+    conteudo: out.replace('"teste_1"', '"teste_1"'),
+    md5Checksum: 'md5-caixa-out',
+    modifiedTime: '2026-10-02T12:00:00.000Z'
+  });
+  const semMudanca = await sync.conferir();
+  assert.equal(semMudanca.ok, true);
+
+  const alterado = out.replace('1000', '1001');
+  drive.mutate('file-caixa-out', {
+    conteudo: alterado,
+    md5Checksum: 'md5-caixa-alterado',
+    modifiedTime: '2026-10-03T12:00:00.000Z'
+  });
+  await store.upsertArquivo({
+    file_id: 'file-caixa-out',
+    caminho: '00-Direcao/Financeiro/2026-10.md',
+    tipo: 'financeiro',
+    nome: '2026-10.md',
+    md5: 'md5-caixa-out',
+    modified_time: '2026-10-01T12:00:00.000Z',
+    ativo: true,
+    conteudo_hash: 'hash-antigo'
+  });
+  const conf = await sync.conferir();
+  assert.equal(conf.ok, true);
+  const cad = (await store.listarFinanceiroBruto({ incluirInativos: true })).find(function (x) { return x.id === 'teste_1'; });
+  assert.equal(cad.campos.amount.valor, 1001);
+});
+
 test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {
   const cfg = require(path.join(raiz, 'lib/sena-hibrido-config'));
   assert.equal(cfg.databaseUrl(), '');
