@@ -1,0 +1,766 @@
+// Testes da arquitetura híbrida. Drive e Neon simulados, dados fictícios, chaves de teste.
+const test = require('node:test');
+const assert = require('node:assert');
+const path = require('path');
+const fs = require('fs');
+
+const raiz = path.join(__dirname, '..');
+const { createDriveMock, montarCofreFicticio } = require('./drive-mock');
+const md = require(path.join(raiz, 'lib/sena-hibrido-md'));
+const db = require(path.join(raiz, 'lib/sena-hibrido-db'));
+const sync = require(path.join(raiz, 'lib/sena-hibrido-sync'));
+const handler = require(path.join(raiz, 'api/sena/[acao].js'));
+const jarvis = require(path.join(raiz, 'api/jarvis/[acao].js'));
+
+const RAIZ = 'cofre-ficticio-raiz';
+const K = {
+  read: 'hibrido-leitura-ficticia',
+  write: 'hibrido-escrita-ficticia',
+  fin: 'hibrido-financeiro-ficticia',
+  admin: 'hibrido-admin-ficticia',
+  conferencia: 'hibrido-conferencia-ficticia',
+  webhook: 'hibrido-webhook-ficticio',
+  cron: 'hibrido-cron-ficticio',
+  jarvisFin: 'bot-fin-ficticia-teste'
+};
+
+const drive = createDriveMock();
+
+function envBase(ativo) {
+  Object.assign(process.env, {
+    SENA_HIBRIDO_ATIVO: ativo ? '1' : '0',
+    SENA_HIBRIDO_PERMITIR_MEMORIA: '1',
+    SENA_HIBRIDO_STORE: 'memoria',
+    SENA_COFRE_RAIZ_ID: RAIZ,
+    SENA_HIBRIDO_READ_KEY: K.read,
+    SENA_HIBRIDO_WRITE_KEY: K.write,
+    SENA_FINANCEIRO_READ_KEY: K.fin,
+    SENA_HIBRIDO_ADMIN_KEY: K.admin,
+    SENA_CONFERENCIA_KEY: K.conferencia,
+    SENA_DRIVE_WEBHOOK_TOKEN: K.webhook,
+    SENA_DRIVE_WEBHOOK_URL: 'https://exemplo.teste/api/sena/drive-webhook',
+    SENA_HIBRIDO_LOCK_MS: '5000',
+    SENA_HIBRIDO_AUTOMACAO_ATIVA: '0',
+    CRON_SECRET: K.cron,
+    JARVIS_BOT_KEY_FINANCEIRO: K.jarvisFin,
+    JARVIS_DATABASE_URL: 'postgresql://nao-usar:nao-usar@localhost/dashboard',
+    DATABASE_URL: 'postgresql://nao-usar:nao-usar@localhost/dashboard'
+  });
+  delete process.env.SENA_HIBRIDO_DATABASE_URL;
+  delete process.env.SENA_FINANCEIRO_DATABASE_URL;
+}
+
+function mkRes() {
+  const res = { statusCode: 200, headers: {}, body: '' };
+  res.setHeader = (k, v) => { res.headers[k] = v; };
+  res.end = (b) => { res.body = b || ''; res.done = true; };
+  return res;
+}
+
+async function call(acao, opts) {
+  opts = opts || {};
+  const req = {
+    method: opts.method || 'GET',
+    url: '/api/sena/' + acao + (opts.qs || ''),
+    query: { acao: acao },
+    headers: Object.assign({}, opts.headers || {}, opts.key ? { authorization: 'Bearer ' + opts.key } : {}),
+    on: function () {}
+  };
+  if (opts.body !== undefined) req.body = opts.body;
+  const res = mkRes();
+  await handler(req, res);
+  let json = null;
+  try { json = JSON.parse(res.body); } catch (e) {}
+  return { code: res.statusCode, json: json, raw: res.body };
+}
+
+test.beforeEach(() => {
+  envBase(true);
+  db.resetDbForTests();
+  drive.reset();
+  montarCofreFicticio(drive, RAIZ);
+  global.__senaDriveMock = drive;
+});
+
+test.after(() => {
+  delete global.__senaDriveMock;
+});
+
+test('desligado por padrão: rotas novas respondem 404', async () => {
+  envBase(false);
+  const r = await call('saude');
+  assert.equal(r.code, 404);
+  const j = await call('mensagens', { key: K.read });
+  assert.equal(j.code, 404);
+});
+
+test('saude do Jarvis antigo continua igual com o híbrido desligado', async () => {
+  envBase(false);
+  process.env.JARVIS_READ_KEY = 'leitura-ficticia-teste';
+  process.env.JARVIS_WRITE_KEY = 'escrita-ficticia-teste';
+  const req = { method: 'GET', url: '/api/jarvis/saude', query: { acao: 'saude' }, headers: {}, on: function () {} };
+  const res = mkRes();
+  await jarvis(req, res);
+  const json = JSON.parse(res.body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(json.ok, true);
+  assert.ok('armazenamento' in json);
+  assert.ok('chaves' in json);
+});
+
+test('parser financeiro calcula MRR, a receber e atrasadas; cancelado permanece', () => {
+  const texto = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md'), 'utf8');
+  const parsed = md.parseFinanceiro('00-Direcao/Financeiro/2026-01.md', texto);
+  assert.equal(parsed.lancamentos.length, 4);
+  const cancelado = parsed.lancamentos.find(function (l) { return l.id === 'fin-fic-004'; });
+  assert.equal(cancelado.status, 'cancelado');
+  assert.equal(parsed.lancamentos.find(function (l) { return l.id === 'fin-fic-001'; }).valor, 1500);
+  const resumo = md.calcularFinanceiro(parsed.lancamentos, Date.parse('2026-01-20T00:00:00Z'), '2026-01');
+  assert.equal(resumo.mrr, 2300);
+  assert.equal(resumo.a_receber, 800);
+  assert.equal(resumo.a_pagar, 120);
+  assert.ok(resumo.atrasadas.some(function (a) { return a.id === 'fin-fic-002'; }));
+  assert.ok(!resumo.atrasadas.some(function (a) { return a.id === 'fin-fic-004'; }));
+});
+
+test('classifica escopo e recusa skill', () => {
+  assert.equal(md.classificarArquivo('02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md', { nome: 'CLAUDE.md' }).tipo, 'cliente');
+  assert.equal(md.classificarArquivo('.claude/skills/nao-espelhar.md', { nome: 'nao-espelhar.md' }).ok, false);
+  assert.equal(md.classificarArquivo('_backup/00-Direcao/Tarefas-Pendentes.md', { nome: 'Tarefas-Pendentes.md' }).inativo, true);
+});
+
+test('carga inicial espelha só o escopo e ignora skill', async () => {
+  const r = await sync.cargaInicial();
+  assert.equal(r.ok, true);
+  const store = db.getStore();
+  const clientes = await store.listarClientes();
+  const tarefas = await store.listarTarefas();
+  const fins = await store.listarLancamentos();
+  assert.equal(clientes.length, 2);
+  assert.ok(clientes.some(function (c) { return c.marca === 'Marca-Ficticia-Alfa' && c.status === 'ativo'; }));
+  assert.ok(clientes.some(function (c) { return c.marca === 'Marca-Ficticia-Beta' && c.status === 'inativo'; }));
+  assert.ok(tarefas.length >= 2);
+  assert.equal(fins.length, 5);
+  const arquivos = await store.listarArquivos();
+  assert.ok(!arquivos.some(function (a) { return a.file_id === 'file-skill'; }));
+});
+
+test('chave de leitura geral não lê financeiro', async () => {
+  await sync.cargaInicial();
+  const negado = await call('financeiro', { key: K.read });
+  assert.equal(negado.code, 401);
+  const ok = await call('resumo-financeiro', { key: K.fin, qs: '?mes=2026-01' });
+  assert.equal(ok.code, 200);
+  assert.equal(ok.json.resumo.mrr, 2300);
+  const clientes = await call('clientes', { key: K.read });
+  assert.equal(clientes.code, 200);
+});
+
+test('bots gravam e leem mensagens, disparos e respostas com idempotência', async () => {
+  const m1 = await call('mensagens', { method: 'POST', key: K.write, body: { id: 'msg-fic-1', bot: 'sdr-sena-v4', texto: 'oi ficticio' } });
+  assert.equal(m1.code, 200);
+  const m2 = await call('mensagens', { method: 'POST', key: K.write, body: { id: 'msg-fic-1', bot: 'sdr-sena-v4', texto: 'oi ficticio' } });
+  assert.equal(m2.json.duplicado, true);
+  const d1 = await call('disparos', { method: 'POST', key: K.write, body: { id: 'disp-fic-1', bot: 'sdr-sena-v4', dados: { fila: 1 } } });
+  assert.equal(d1.code, 200);
+  const r1 = await call('respostas', { method: 'POST', key: K.write, body: { id: 'resp-fic-1', bot: 'sdr-sena-v4', texto: 'resposta ficticia' } });
+  assert.equal(r1.code, 200);
+  const lista = await call('mensagens', { key: K.read, qs: '?desde=0' });
+  assert.equal(lista.json.itens.length, 1);
+  const sem = await call('mensagens', { method: 'POST', body: { id: 'x', bot: 'sdr', texto: 'nao' } });
+  assert.equal(sem.code, 401);
+});
+
+test('webhook autenticado puxa mudança, repetido é idempotente, token errado recusa', async () => {
+  await sync.cargaInicial();
+  await sync.criarOuRenovarCanal();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-novo-ficticio',
+    modifiedTime: '2026-01-16T12:00:00.000Z'
+  });
+  const headers = {
+    'x-goog-channel-id': (await db.getStore().lerCanalAtivo()).id,
+    'x-goog-channel-token': K.webhook,
+    'x-goog-resource-state': 'change',
+    'x-goog-message-number': '7'
+  };
+  const a = await sync.processarWebhook(headers);
+  assert.equal(a.ok, true);
+  const clientes = await db.getStore().listarClientes();
+  const alfa = clientes.find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  const b = await sync.processarWebhook(headers);
+  assert.equal(b.duplicado, true);
+  const ruim = await sync.processarWebhook(Object.assign({}, headers, { 'x-goog-channel-token': 'errado' }));
+  assert.equal(ruim.status, 401);
+});
+
+test('evento fora de ordem não sobrescreve versão mais nova', async () => {
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const driveCli = drive;
+  const file = await driveCli.getFile('file-beta');
+  file.caminho = '02-Projetos/Marca-Ficticia-Beta/CLAUDE.md';
+  file.modifiedTime = '2026-01-20T00:00:00.000Z';
+  file.conteudo = (await driveCli.downloadText('file-beta')).replace('inativo', 'ativo');
+  await sync.aplicarArquivo(store, driveCli, file, file.caminho, '');
+  file.modifiedTime = '2026-01-10T00:00:00.000Z';
+  file.conteudo = await driveCli.downloadText('file-beta');
+  const r = await sync.aplicarArquivo(store, driveCli, file, file.caminho, '');
+  assert.equal(r.foraDeOrdem, true);
+  const clientes = await store.listarClientes();
+  const beta = clientes.find(function (c) { return c.marca === 'Marca-Ficticia-Beta'; });
+  assert.equal(beta.status, 'ativo');
+});
+
+test('lixeira, remoção e _backup marcam inativo sem apagar', async () => {
+  await sync.cargaInicial();
+  const store = db.getStore();
+  drive.trash('file-tar');
+  await store.salvarEstadoSync({ page_token: '1' });
+  await sync.puxarMudancas();
+  const arquivos = await store.listarArquivos();
+  const tar = arquivos.find(function (a) { return a.file_id === 'file-tar'; });
+  assert.equal(tar.ativo, false);
+  const tarefas = await store.listarTarefas({ incluirInativos: true });
+  assert.ok(tarefas.length >= 2);
+  assert.ok(tarefas.every(function (t) { return t.inativo; }));
+
+  drive.mutate('file-fin', { parents: ['pasta-backup'], modifiedTime: '2026-01-18T00:00:00.000Z' });
+  // o mock de caminho usa pais; aplicar direto
+  const fin = await drive.getFile('file-fin');
+  fin.conteudo = await drive.downloadText('file-fin');
+  await sync.aplicarArquivo(store, drive, fin, '_backup/00-Direcao/Financeiro/2026-01.md', 'backup');
+  const lanc = await store.listarLancamentos({ incluirInativos: true });
+  assert.equal(lanc.filter(function (l) { return l.file_id === 'file-fin'; }).length, 4);
+  assert.ok(lanc.filter(function (l) { return l.file_id === 'file-fin'; }).every(function (l) { return l.inativo; }));
+});
+
+test('conferência busca o Drive antes de comparar e não escreve no Drive', async () => {
+  await sync.cargaInicial();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-diferente-ficticio',
+    modifiedTime: '2026-01-21T00:00:00.000Z'
+  });
+  const r = await sync.conferir();
+  assert.equal(r.ok, true);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  assert.equal(drive.writes(), 0);
+});
+
+test('lock impede duas sincronizações ao mesmo tempo', async () => {
+  const store = db.getStore();
+  const pegou = await store.adquirirLock('teste-a', 5000);
+  assert.equal(pegou, true);
+  const r = await sync.cargaInicial();
+  assert.equal(r.ocupado, true);
+  await store.liberarLock('teste-a');
+  const r2 = await sync.cargaInicial();
+  assert.equal(r2.ok, true);
+});
+
+test('canal de notificação é criado e renovado pelo endpoint admin', async () => {
+  await sync.cargaInicial();
+  const a = await call('canal', { method: 'POST', key: K.admin });
+  assert.equal(a.code, 200);
+  const primeiro = a.json.canal_id;
+  const b = await call('canal', { method: 'POST', key: K.admin });
+  assert.equal(b.code, 200);
+  assert.notEqual(b.json.canal_id, primeiro);
+  assert.ok(drive.watchCalls() >= 2);
+});
+
+test('migração é aditiva e não contém DELETE nem tabela do dashboard', () => {
+  const sql = fs.readFileSync(path.join(raiz, 'migrations/20261226_sena_hibrido.sql'), 'utf8');
+  assert.ok(!/DROP TABLE/i.test(sql));
+  assert.ok(!/DELETE FROM/i.test(sql));
+  assert.ok(!/CREATE TABLE[\s\S]*"Client"/.test(sql));
+  assert.ok(!/ALTER TABLE[\s\S]*jarvis_/.test(sql));
+  assert.ok(!/CREATE TABLE IF NOT EXISTS jarvis_/.test(sql));
+  assert.ok(/sena_cofre_financeiro/.test(sql));
+});
+
+test('webhook durante lock não perde a mudança; conferência acusa até sincronizar', async () => {
+  await sync.cargaInicial();
+  await sync.criarOuRenovarCanal();
+  const store = db.getStore();
+  assert.equal(await store.adquirirLock('segura-teste', 8000), true);
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-concorrente-ficticio',
+    modifiedTime: '2026-01-22T12:00:00.000Z'
+  });
+  const headers = {
+    'x-goog-channel-id': (await store.lerCanalAtivo()).id,
+    'x-goog-channel-token': K.webhook,
+    'x-goog-resource-state': 'change',
+    'x-goog-message-number': '11'
+  };
+  const wh = await sync.processarWebhook(headers);
+  assert.equal(wh.ok, true);
+  assert.equal((await store.lerEstadoSync()).pending, true);
+  const meio = (await store.listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(meio.status, 'ativo');
+  await store.liberarLock('segura-teste');
+  const conf = await sync.conferir();
+  assert.equal(conf.ok, true);
+  const alfa = (await store.listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  const repetido = await sync.processarWebhook(headers);
+  assert.equal(repetido.ok, true);
+  const alfa2 = (await store.listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa2.status, 'inativo');
+});
+
+test('tarefa e lançamento retirados do arquivo ficam inativos sem apagar', async () => {
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const tarefasAntes = await store.listarTarefas({ incluirInativos: true });
+  assert.ok(tarefasAntes.length >= 2);
+  const novoTar = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Tarefas-Pendentes.md'), 'utf8')
+    .replace(/- \*\*publicar lote fictício de mensagens\*\*[\s\S]*?origem: teste local\n/, '');
+  drive.mutate('file-tar', {
+    conteudo: novoTar,
+    md5Checksum: 'md5-tarefa-ficticia',
+    modifiedTime: '2026-01-23T12:00:00.000Z'
+  });
+  await store.salvarEstadoSync({ page_token: '1' });
+  await sync.puxarMudancas();
+  const tarefas = await store.listarTarefas({ incluirInativos: true });
+  assert.equal(tarefas.length, tarefasAntes.length);
+  assert.ok(tarefas.some(function (t) { return t.inativo && /publicar lote/.test(t.titulo); }));
+  assert.ok(tarefas.some(function (t) { return !t.inativo && /revisar o espelho/.test(t.titulo); }));
+
+  const novoFin = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md'), 'utf8')
+    .replace('| fin-fic-002 | 2026-01-08 | Parcela fictícia em aberto | Cliente Ficticio Alfa | receita-recorrente | entrada | 800.00 | 2026-01-12 |  | a_receber | mensal |\n', '');
+  drive.mutate('file-fin', {
+    conteudo: novoFin,
+    md5Checksum: 'md5-fin-ficticio',
+    modifiedTime: '2026-01-23T13:00:00.000Z'
+  });
+  await sync.puxarMudancas();
+  const lanc = await store.listarLancamentos({ incluirInativos: true });
+  const sumido = lanc.find(function (l) { return l.id === 'fin-fic-002'; });
+  assert.ok(sumido);
+  assert.equal(sumido.inativo, true);
+  assert.equal(sumido.inativo_motivo, 'ausente-no-arquivo');
+});
+
+test('MRR usa só o mês de referência e não soma janeiro com fevereiro', () => {
+  const jan = md.parseFinanceiro('00-Direcao/Financeiro/2026-01.md', fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md'), 'utf8'));
+  const fev = md.parseFinanceiro('00-Direcao/Financeiro/2026-02.md', fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-02.md'), 'utf8'));
+  const todos = jan.lancamentos.concat(fev.lancamentos);
+  assert.equal(md.calcularFinanceiro(todos, Date.parse('2026-01-20T12:00:00Z'), '2026-01').mrr, 2300);
+  assert.equal(md.calcularFinanceiro(todos, Date.parse('2026-02-20T12:00:00Z'), '2026-02').mrr, 1500);
+});
+
+test('valor brasileiro, tipo inválido e atraso no fuso America/Fortaleza', () => {
+  assert.equal(md.numero('1.500,00').valor, 1500);
+  assert.equal(md.numero('R$ 1.500,00').valor, 1500);
+  const ruim = md.parseFinanceiro('00-Direcao/Financeiro/2026-03.md', [
+    '---', 'tipo: fluxo-caixa', 'mes: 2026-03', '---', '',
+    '| id | data | descricao | cliente_fornecedor | categoria | tipo | valor | vencimento | data_pagamento | status | recorrencia |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| fin-ruim | 2026-03-01 | x | y | z |  | abc | 2026-03-02 |  | a_receber | mensal |'
+  ].join('\n'));
+  assert.equal(ruim.lancamentos[0].tipo, '');
+  assert.equal(ruim.lancamentos[0].valor, null);
+  assert.equal(ruim.lancamentos[0].invalido, true);
+  const resumo = md.calcularFinanceiro(ruim.lancamentos, Date.parse('2026-03-10T12:00:00Z'), '2026-03');
+  assert.equal(resumo.mrr, 0);
+  assert.equal(resumo.a_receber, 0);
+  assert.ok(resumo.invalidos.length >= 1);
+
+  const aberto = [{
+    id: 'fin-fuso', tipo: 'entrada', valor: 10, vencimento: '2026-01-12',
+    data_pagamento: '', status: 'a_receber', recorrencia: 'nenhuma', mes: '2026-01'
+  }];
+  const aindaDia12 = md.calcularFinanceiro(aberto, Date.parse('2026-01-13T02:30:00Z'), '2026-01');
+  assert.equal(aindaDia12.hoje, '2026-01-12');
+  assert.equal(aindaDia12.atrasadas.length, 0);
+  const jaDia13 = md.calcularFinanceiro(aberto, Date.parse('2026-01-13T04:00:00Z'), '2026-01');
+  assert.equal(jaDia13.hoje, '2026-01-13');
+  assert.equal(jaDia13.atrasadas.length, 1);
+});
+
+test('chave de conferência não vira admin; chave do Jarvis Financeiro não grava IA', async () => {
+  const carga = await call('carga', { method: 'POST', key: K.conferencia });
+  assert.equal(carga.code, 401);
+  const canal = await call('canal', { method: 'POST', key: K.conferencia });
+  assert.equal(canal.code, 401);
+  const conf = await call('conferencia', { method: 'POST', key: K.conferencia });
+  assert.equal(conf.code, 200);
+  const jarvis = await call('mensagens', { method: 'POST', key: K.jarvisFin, body: { id: 'msg-x', bot: 'financeiro', texto: 'nao deve gravar' } });
+  assert.equal(jarvis.code, 401);
+  const finJarvis = await call('financeiro', { key: K.jarvisFin });
+  assert.equal(finJarvis.code, 401);
+});
+
+test('cron fica inerte sem automação e sem CRON_SECRET recusa', async () => {
+  const sem = await call('cron-canal', { method: 'GET' });
+  assert.equal(sem.code, 401);
+  const off = await call('cron-canal', { method: 'GET', key: K.cron });
+  assert.equal(off.code, 200);
+  assert.equal(off.json.executado, false);
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  await sync.cargaInicial();
+  const on = await call('cron-conferencia', { method: 'GET', key: K.cron });
+  assert.equal(on.code, 200);
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+async function esperarListaBloqueada() {
+  for (let i = 0; i < 80; i++) {
+    if (drive.listaEstaBloqueada()) return;
+    await new Promise(function (resolve) { setTimeout(resolve, 10); });
+  }
+  throw new Error('a lista do Drive nao bloqueou');
+}
+
+function cabecalhosWebhook(canalId, numero) {
+  return {
+    'x-goog-channel-id': canalId,
+    'x-goog-channel-token': K.webhook,
+    'x-goog-resource-state': 'change',
+    'x-goog-message-number': String(numero)
+  };
+}
+
+test('aviso durante a conferência aplica a mudança do Drive', async () => {
+  await sync.cargaInicial();
+  await sync.criarOuRenovarCanal();
+  const canalId = (await db.getStore().lerCanalAtivo()).id;
+  drive.segurarLista();
+  const rodando = sync.conferir();
+  await esperarListaBloqueada();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-durante-conferencia',
+    modifiedTime: '2026-01-24T12:00:00.000Z'
+  });
+  const wh = await sync.processarWebhook(cabecalhosWebhook(canalId, 21));
+  assert.equal(wh.ok, true);
+  drive.liberarLista();
+  const conf = await rodando;
+  assert.equal(conf.ok, true);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  assert.equal((await db.getStore().lerEstadoSync()).pending, false);
+});
+
+test('aviso durante a carga inicial aplica a mudança do Drive', async () => {
+  await sync.criarOuRenovarCanal();
+  const canalId = (await db.getStore().lerCanalAtivo()).id;
+  drive.segurarLista();
+  const rodando = sync.cargaInicial();
+  await esperarListaBloqueada();
+  drive.mutate('file-beta', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Beta/CLAUDE.md'), 'utf8').replace('cliente_status: inativo', 'cliente_status: ativo'),
+    md5Checksum: 'md5-durante-carga',
+    modifiedTime: '2026-01-24T13:00:00.000Z'
+  });
+  const wh = await sync.processarWebhook(cabecalhosWebhook(canalId, 22));
+  assert.equal(wh.ok, true);
+  drive.liberarLista();
+  const carga = await rodando;
+  assert.equal(carga.ok, true);
+  const beta = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Beta'; });
+  assert.equal(beta.status, 'ativo');
+});
+
+test('conferência diária recupera mudança que ficou sem aplicar', async () => {
+  await sync.cargaInicial();
+  drive.mutate('file-alfa', {
+    conteudo: fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/02-Projetos/Marca-Ficticia-Alfa/CLAUDE.md'), 'utf8').replace('cliente_status: ativo', 'cliente_status: inativo'),
+    md5Checksum: 'md5-recuperacao-ficticia',
+    modifiedTime: '2026-01-25T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  const r = await call('cron-conferencia', { method: 'GET', key: K.cron });
+  assert.equal(r.code, 200);
+  const alfa = (await db.getStore().listarClientes()).find(function (c) { return c.marca === 'Marca-Ficticia-Alfa'; });
+  assert.equal(alfa.status, 'inativo');
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+test('formato Caixa Sena distingue null de ausente, escapa pipe e gera ocorrências', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  const nov = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-11.md'), 'utf8');
+  const a = md.parseFinanceiro('00-Direcao/Financeiro/2026-10.md', out);
+  const b = md.parseFinanceiro('00-Direcao/Financeiro/2026-11.md', nov);
+  assert.equal(a.formato, 'caixa');
+  const cad = a.cadastros.find(function (c) { return c.id === 'teste_1'; });
+  assert.equal(cad.campos.to.ausente, true);
+  assert.equal(cad.campos.conta.valor, 'pj');
+  const aj = a.ajustes.find(function (x) { return x.chave === 'teste_1@2026-10-10'; });
+  assert.equal(aj.campos.amount.ausente, true);
+  assert.equal(aj.campos.sure.nulo, true);
+  assert.equal(aj.campos.sure.valor, null);
+  const pipe = a.cadastros.find(function (c) { return c.id === 'teste_pipe'; });
+  assert.equal(pipe.campos.desc.valor, 'Item com | no texto');
+  assert.equal(a.estado.dados.v, 3);
+  assert.equal(a.estado.dados.itemCount, 6);
+  const ocs = caixa.gerarOcorrencias(a.cadastros.concat(b.cadastros), a.ajustes.concat(b.ajustes), '2026-12');
+  const outNov = ocs.find(function (o) { return o.id === 'teste_1@2026-11-10'; });
+  const outOut = ocs.find(function (o) { return o.id === 'teste_1@2026-10-10'; });
+  assert.ok(outOut && outNov);
+  assert.notEqual(outOut.id, outNov.id);
+  assert.equal(outOut.status_caixa, 'paid');
+  assert.equal(outOut.data, '2026-10-11');
+  assert.equal(outNov.valor, 1100);
+  const resumoOut = md.calcularFinanceiro(ocs, Date.parse('2026-10-20T12:00:00Z'), '2026-10');
+  assert.equal(resumoOut.mrr, 1400);
+  assert.ok(resumoOut.contas_ausentes_no_mrr.indexOf('teste_sem') !== -1);
+  assert.ok(resumoOut.recorrencias_futuras.some(function (f) { return f.id === 'teste_futuro'; }));
+  assert.equal(resumoOut.a_pagar_por_conta.pf, 200);
+  const resumoNov = md.calcularFinanceiro(ocs, Date.parse('2026-11-20T12:00:00Z'), '2026-11');
+  assert.equal(resumoNov.mrr, 1500);
+  assert.equal(resumoNov.a_receber_por_conta.pj >= 1100, true);
+});
+
+test('espelho do Caixa Sena fica no acesso financeiro e a conferência compara cadastro', async () => {
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  drive.add({
+    id: 'file-caixa-out',
+    name: '2026-10.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: out,
+    md5Checksum: 'md5-caixa-out',
+    modifiedTime: '2026-10-01T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const bruto = await store.listarFinanceiroBruto({ incluirInativos: true });
+  assert.ok(bruto.some(function (x) { return x.especie === 'cadastro' && x.id === 'teste_1' && x.campos.to.ausente === true; }));
+  assert.ok(bruto.some(function (x) { return x.especie === 'ajuste' && x.chave === 'teste_1@2026-10-10' && x.campos.sure && x.campos.sure.nulo === true; }));
+  assert.ok(bruto.some(function (x) { return x.especie === 'estado' && x.dados && x.dados.v === 3; }));
+  const negado = await call('financeiro', { key: K.read });
+  assert.equal(negado.code, 401);
+  const ok = await call('financeiro', { key: K.fin });
+  assert.equal(ok.code, 200);
+  assert.ok(ok.json.cadastros.length >= 1);
+  const avisosGerais = await call('dessincronias', { key: K.read });
+  assert.ok(!(avisosGerais.json.avisos || []).some(function (a) { return a.tipo === 'financeiro'; }));
+
+  drive.mutate('file-caixa-out', {
+    conteudo: out.replace('"teste_1"', '"teste_1"'),
+    md5Checksum: 'md5-caixa-out',
+    modifiedTime: '2026-10-02T12:00:00.000Z'
+  });
+  const semMudanca = await sync.conferir();
+  assert.equal(semMudanca.ok, true);
+
+  const alterado = out.replace('1000', '1001');
+  drive.mutate('file-caixa-out', {
+    conteudo: alterado,
+    md5Checksum: 'md5-caixa-alterado',
+    modifiedTime: '2026-10-03T12:00:00.000Z'
+  });
+  await store.upsertArquivo({
+    file_id: 'file-caixa-out',
+    caminho: '00-Direcao/Financeiro/2026-10.md',
+    tipo: 'financeiro',
+    nome: '2026-10.md',
+    md5: 'md5-caixa-out',
+    modified_time: '2026-10-01T12:00:00.000Z',
+    ativo: true,
+    conteudo_hash: 'hash-antigo'
+  });
+  const conf = await sync.conferir();
+  assert.equal(conf.ok, true);
+  const cad = (await store.listarFinanceiroBruto({ incluirInativos: true })).find(function (x) { return x.id === 'teste_1'; });
+  assert.equal(cad.campos.amount.valor, 1001);
+});
+
+test('Raíssa cai na sexta e o complemento mensal respeita o mínimo', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  assert.equal(caixa.sextaEmOuDepois('2026-10-31'), '2026-11-06');
+  assert.equal(caixa.sextaEmOuDepois('2026-10-30'), '2026-10-30');
+  const cadastros = [{
+    id: 'repasse_raissa',
+    campos: {
+      amount: { valor: 400 },
+      tipo: { valor: 'out' },
+      cat: { valor: 'equipe' },
+      desc: { valor: 'Repasse fictício' },
+      rec: { valor: false },
+      from: { valor: '2026-10-31' },
+      raissa: { valor: true },
+      active: { valor: true },
+      conta: { valor: 'pj' },
+      client: { valor: 'Raíssa fictícia' }
+    }
+  }, {
+    id: 'repasse_comum',
+    campos: {
+      amount: { valor: 50 },
+      tipo: { valor: 'out' },
+      cat: { valor: 'software' },
+      desc: { valor: 'Fornecedor fictício' },
+      rec: { valor: false },
+      from: { valor: '2026-10-31' },
+      raissa: { ausente: true },
+      active: { valor: true },
+      conta: { valor: 'pj' }
+    }
+  }];
+  const semAjuste = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-10',
+    settings: { minRaissa: 1000, raissaPagoNov: 0 }
+  });
+  const raissa = semAjuste.find(function (o) { return o.id === 'repasse_raissa@2026-10-31'; });
+  const comum = semAjuste.find(function (o) { return o.id === 'repasse_comum@2026-10-31'; });
+  assert.equal(raissa.data, '2026-11-06');
+  assert.equal(raissa.data_original, '2026-10-31');
+  assert.equal(raissa.mes, '2026-11');
+  assert.equal(comum.data, '2026-10-31');
+  const comData = caixa.gerarOcorrencias(cadastros, [{
+    id: 'ajuste:repasse_raissa@2026-10-31',
+    chave: 'repasse_raissa@2026-10-31',
+    campos: { date: { valor: '2026-11-02' }, amount: { ausente: true }, status: { ausente: true } }
+  }], '2026-12');
+  assert.equal(comData.find(function (o) { return o.id === 'repasse_raissa@2026-10-31'; }).data, '2026-11-02');
+
+  const topOut = semAjuste.find(function (o) { return o.id === 'topup@2026-10'; });
+  assert.ok(topOut);
+  assert.equal(topOut.cadastro_id, 'topup');
+  assert.equal(topOut.tipo, 'saida');
+  assert.equal(topOut.categoria, 'equipe');
+  assert.equal(topOut.valor, 1000);
+  assert.equal(topOut.data, '2026-11-01');
+  assert.equal(topOut.vencimento, '2026-11-01');
+  const topNov = semAjuste.find(function (o) { return o.id === 'topup@2026-11'; });
+  assert.equal(topNov.valor, 600);
+
+  const comNov = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-11',
+    settings: { minRaissa: 1000, raissaPagoNov: 150 }
+  });
+  assert.equal(comNov.find(function (o) { return o.id === 'topup@2026-11'; }).valor, 450);
+
+  const ajustado = caixa.gerarOcorrencias(cadastros, [{
+    id: 'ajuste:topup@2026-10',
+    chave: 'topup@2026-10',
+    campos: { amount: { valor: 10 }, date: { valor: '2026-11-03' }, status: { valor: 'paid' } }
+  }], '2026-12', { mesAtual: '2026-10', settings: { minRaissa: 1000 } });
+  const topAj = ajustado.find(function (o) { return o.id === 'topup@2026-10'; });
+  assert.equal(topAj.valor, 10);
+  assert.equal(topAj.data, '2026-11-03');
+  assert.equal(topAj.status_caixa, 'paid');
+
+  const coberto = caixa.gerarOcorrencias(cadastros, [], '2026-12', {
+    mesAtual: '2026-10',
+    settings: { minRaissa: 0.003 }
+  });
+  assert.equal(coberto.some(function (o) { return o.id === 'topup@2026-10'; }), false);
+});
+
+test('formatos financeiros misturados geram aviso e não somam juntos', () => {
+  const legado = md.parseFinanceiro(
+    '00-Direcao/Financeiro/2026-01.md',
+    fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/2026-01.md'), 'utf8')
+  );
+  const caixaParsed = md.parseFinanceiro(
+    '00-Direcao/Financeiro/2026-10.md',
+    fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8')
+  );
+  const caixaLib = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const ocs = caixaLib.gerarOcorrencias(caixaParsed.cadastros, caixaParsed.ajustes, '2026-10');
+  const resumo = md.calcularFinanceiro(legado.lancamentos.concat(ocs), Date.parse('2026-10-20T12:00:00Z'), '2026-10');
+  assert.equal(resumo.mistura, true);
+  assert.equal(resumo.mrr, null);
+  assert.equal(resumo.a_receber, null);
+  assert.match(resumo.aviso, /não mistura/);
+});
+
+test('conferência acusa alteração só no Neon e formatos misturados, sem apagar', async () => {
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const antes = (await store.listarLancamentos({ incluirInativos: true })).find(function (l) { return l.id === 'fin-fic-002'; });
+  assert.ok(antes);
+  antes.valor = 1;
+  antes.status = 'pago';
+  await store.upsertLancamento(antes);
+  const conf = await sync.conferir();
+  assert.equal(conf.ok, true);
+  const avisos = await store.listarAvisos();
+  assert.ok(avisos.some(function (a) { return a.motivo === 'alterado-somente-no-neon' && a.registro_id === 'fin-fic-002'; }));
+  const depois = (await store.listarLancamentos({ incluirInativos: true })).find(function (l) { return l.id === 'fin-fic-002'; });
+  assert.equal(depois.valor, 1);
+  assert.equal(depois.inativo, false);
+
+  const out = fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa/2026-10.md'), 'utf8');
+  drive.add({
+    id: 'file-caixa-mistura',
+    name: '2026-10.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: out,
+    md5Checksum: 'md5-caixa-mistura',
+    modifiedTime: '2026-10-01T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  await sync.conferir();
+  const avisos2 = await store.listarAvisos();
+  assert.ok(avisos2.some(function (a) { return a.motivo === 'formatos-misturados'; }));
+  const resumo = await call('resumo-financeiro', { key: K.fin, qs: '?mes=2026-10' });
+  assert.equal(resumo.code, 200);
+  assert.equal(resumo.json.resumo.mistura, true);
+  assert.equal(resumo.json.resumo.mrr, null);
+});
+
+test('MRR usa o mês do vencimento original quando o ajuste muda a data de mês', () => {
+  const caixa = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const cadastros = [{
+    id: 'mensal_fic',
+    campos: {
+      amount: { valor: 1000 },
+      tipo: { valor: 'in' },
+      cat: { valor: 'clientes' },
+      desc: { valor: 'Mensalidade fictícia' },
+      rec: { valor: true },
+      day: { valor: 25 },
+      from: { valor: '2026-11-25' },
+      active: { valor: true },
+      conta: { valor: 'pj' },
+      client: { valor: 'Cliente fictício' }
+    }
+  }];
+  const ajustes = [{
+    id: 'ajuste:mensal_fic@2026-11-25',
+    chave: 'mensal_fic@2026-11-25',
+    campos: {
+      date: { valor: '2026-12-04' },
+      amount: { ausente: true },
+      status: { valor: 'open' }
+    }
+  }];
+  const ocs = caixa.gerarOcorrencias(cadastros, ajustes, '2026-12');
+  const nov = ocs.find(function (o) { return o.id === 'mensal_fic@2026-11-25'; });
+  const dez = ocs.find(function (o) { return o.id === 'mensal_fic@2026-12-25'; });
+  assert.equal(nov.data_original, '2026-11-25');
+  assert.equal(nov.data, '2026-12-04');
+  assert.equal(nov.mes, '2026-12');
+  assert.equal(dez.data_original, '2026-12-25');
+  const resumoNov = md.calcularFinanceiro(ocs, Date.parse('2026-11-20T12:00:00Z'), '2026-11');
+  const resumoDez = md.calcularFinanceiro(ocs, Date.parse('2026-12-10T12:00:00Z'), '2026-12');
+  assert.equal(resumoNov.mrr, 1000);
+  assert.equal(resumoDez.mrr, 1000);
+  assert.equal(resumoNov.a_receber, 0);
+  assert.equal(resumoDez.a_receber, 2000);
+});
+
+test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {
+  const cfg = require(path.join(raiz, 'lib/sena-hibrido-config'));
+  assert.equal(cfg.databaseUrl(), '');
+  assert.equal(cfg.financeiroDatabaseUrl(), '');
+  assert.equal(cfg.conexoesDedicadasOk(), false);
+  const dbSrc = fs.readFileSync(path.join(raiz, 'lib/sena-hibrido-db.js'), 'utf8');
+  assert.ok(!/CREATE TABLE IF NOT EXISTS/.test(dbSrc));
+  assert.ok(!/JARVIS_DATABASE_URL/.test(dbSrc));
+});
