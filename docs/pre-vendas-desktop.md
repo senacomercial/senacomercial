@@ -41,16 +41,19 @@ async function ligarPreVendasReal() {
   const api = window.pywebview && window.pywebview.api;
   if (!api || typeof api.pre_vendas_painel !== "function") return;
   const pacote = await api.pre_vendas_painel();
-  const fonte = window.PreVendasAdaptador.converterParaFonte(pacote, {
-    onAlterarControle: async ({ bot, lead, modo }) => {
+  const opcoes = {
+    confirmarControle: async ({ bot, lead, modo }) => {
       const acao = modo === "hu" ? "assumir" : "devolver";
-      await api.pre_vendas_controle(bot.id, lead.id, acao);
+      const r = await api.pre_vendas_controle(bot.id, lead.id, acao);
+      if (!r || r.ok === false) throw new Error((r && r.erro) || "controle recusado");
     },
-    onEnviarMensagem: async ({ bot, lead, texto }) => {
-      await api.pre_vendas_enviar(bot.id, lead.id, texto, crypto.randomUUID());
-    }
-  });
-  window.PreVendas.setFonte(fonte);
+    confirmarEnvio: async ({ bot, lead, texto }) => {
+      const r = await api.pre_vendas_enviar(bot.id, lead.id, texto, crypto.randomUUID());
+      if (!r || r.ok === false) throw new Error((r && r.erro) || "envio recusado");
+    },
+    recarregar: async () => api.pre_vendas_painel()
+  };
+  window.PreVendas.setFonte(window.PreVendasAdaptador.fonteComConfirmacao(pacote, opcoes));
 }
 </script>
 ```
@@ -61,5 +64,6 @@ async function ligarPreVendasReal() {
 
 - Sem pacote real, **não** chame `setFonte` com os bots de exemplo misturados.
 - Se a API estiver desligada (404), mantenha a página em exemplo **ou** mostre indisponível — não invente métricas.
-- QR Code: o Python chama `GET .../qrcode` e mostra a imagem `base64` no painel.
+- QR Code: o Python chama `GET .../qrcode` com `JARVIS_WRITE_KEY` e mostra a imagem `base64` no painel. A chave de leitura não obtém QR.
+- A página atual troca o modo **antes** de chamar `onAlterarControle`. Em modo real use `fonteComConfirmacao`: depois da API (sucesso ou falha) o painel é recarregado do servidor. Se assumir falhar, a tela volta para IA ativa. Não use só `converterParaFonte` com callback que ignora o erro.
 - Enquanto o SDR SENA V4 não consultar a trava, o botão Assumir pausa o registro na ponte, mas o WhatsApp Web do bot ainda pode enviar. Isso precisa ser ligado no bot, em outra tarefa.

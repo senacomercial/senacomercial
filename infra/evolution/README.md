@@ -1,6 +1,6 @@
-# Evolution API v2 · VPS / EasyPanel
+# Evolution API v2 · VPS Hostinger / Docker Compose
 
-Pacote para hospedar uma **nova** Evolution API. Ainda não há servidor conhecido: escolha uma VPS ou um EasyPanel e siga um dos caminhos abaixo.
+Pacote para hospedar uma **nova** Evolution API. A VPS prevista é da Hostinger. O SENA ainda não confirmou se ela já tem Docker ou EasyPanel. O caminho principal é **Docker Compose simples**. EasyPanel é opcional.
 
 Versão fixa: `evoapicloud/evolution-api:v2.3.8` (API v2). Postgres 15.10 e Redis 7.4.2. Sem tag `latest`.
 
@@ -32,7 +32,31 @@ Edite `.env`:
 2. Ajuste `DATABASE_CONNECTION_URI` e `CACHE_REDIS_URI` com as mesmas senhas.
 3. Coloque o domínio real em `SERVER_URL` e `EVOLUTION_DOMAIN`.
 
-## 2. VPS com Docker Compose + HTTPS
+## 2. Hostinger: conferir ou instalar Docker
+
+Entre por SSH na VPS e rode:
+
+```bash
+docker --version
+docker compose version
+```
+
+Se os dois comandos responderem, pule para o passo 3.
+
+Se não houver Docker, numa VPS Ubuntu da Hostinger:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"
+```
+
+Saia e entre de novo no SSH. Confira outra vez `docker compose version`.
+
+Não é necessário instalar EasyPanel.
+
+## 3. VPS com Docker Compose + HTTPS
 
 Requisitos: Docker Engine, plugin Compose, DNS do domínio apontando para a VPS, portas 80/443 abertas.
 
@@ -50,7 +74,7 @@ curl -sS "https://SEU-DOMINIO/"
 
 A Evolution responde na raiz quando está no ar. Não chame `/instance/connect` neste passo.
 
-## 3. EasyPanel
+## 4. EasyPanel (opcional)
 
 1. Crie um projeto novo, por exemplo `galisteu-evolution`.
 2. Adicione um serviço **Compose** e cole o conteúdo de `docker-compose.yml`.
@@ -59,7 +83,7 @@ A Evolution responde na raiz quando está no ar. Não chame `/instance/connect` 
 5. Publique só o serviço `evolution-api` na porta interna `8080`, com domínio e HTTPS do EasyPanel.
 6. Não publique as portas 5432 e 6379.
 
-## 4. Ligar na API do site (depois, com autorização)
+## 5. Ligar na API do site (depois, com autorização)
 
 No projeto Vercel do site, quando for a hora (não agora):
 
@@ -68,9 +92,9 @@ No projeto Vercel do site, quando for a hora (não agora):
 
 Crie uma instância por bot, por exemplo `sdr-sena-v4`. A IA SDR Richard Mix permanece suspensa: não crie nem conecte instância para ela.
 
-O QR Code sai pelo painel autenticado (`GET /api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode`), nunca pelo navegador direto na Evolution.
+O QR Code sai pelo painel autenticado (`GET /api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode` com chave de escrita), nunca pelo navegador direto na Evolution.
 
-## 5. Webhook (só depois de autorização)
+## 6. Webhook (só depois de autorização)
 
 Não ative agora. Quando o SENA autorizar:
 
@@ -79,7 +103,7 @@ Não ative agora. Quando o SENA autorizar:
 3. Envie o header `Authorization: Bearer <JARVIS_PREVENDAS_WEBHOOK_KEY>` (campo `headers` do `/webhook/set/{instance}`).
 4. Eventos: `MESSAGES_UPSERT`, `MESSAGES_UPDATE`, `SEND_MESSAGE`, `CONNECTION_UPDATE`, `QRCODE_UPDATED`.
 
-## 6. Desligar
+## 7. Desligar
 
 ```bash
 docker compose --profile vps down
@@ -89,7 +113,7 @@ docker compose --profile vps down
 
 Para desligar só a ponte no site, sem mexer na VPS: `POST /api/jarvis/pre-vendas/desligar` ou `JARVIS_PREVENDAS_ATIVO=0`.
 
-## 7. Dispositivo vinculado
+## 8. Dispositivo vinculado
 
 A conexão aprovada é por QR Code, como **dispositivo vinculado adicional**. O celular e o WhatsApp Web atuais continuam. No celular: WhatsApp → Aparelhos conectados → Conectar aparelho.
 

@@ -163,17 +163,56 @@
     const pacote = await carregarPainel(opcoes);
     const fonte = converterParaFonte(pacote, opcoes);
     if (typeof window !== 'undefined' && window.PreVendas && typeof window.PreVendas.setFonte === 'function') {
-      if (!fonte.bots.length) {
-        window.PreVendas.setFonte({ modo: 'real', bots: [] });
-      } else {
-        window.PreVendas.setFonte(fonte);
-      }
+      window.PreVendas.setFonte(fonte);
     }
     return fonte;
   }
 
+  // A página atual troca o modo localmente e só depois chama o callback.
+  // Em modo real, recarregue o painel depois da API: se a chamada falhar,
+  // o estado volta ao que o servidor gravou.
+  function fonteComConfirmacao(pacote, opcoes) {
+    opcoes = opcoes || {};
+    return converterParaFonte(pacote, {
+      onAbrirWhatsApp: opcoes.onAbrirWhatsApp,
+      onAlterarControle: async function (ev) {
+        try {
+          if (typeof opcoes.confirmarControle === 'function') {
+            await opcoes.confirmarControle(ev);
+          }
+        } finally {
+          if (typeof opcoes.recarregar === 'function') {
+            const novoPacote = await opcoes.recarregar();
+            const novaFonte = fonteComConfirmacao(novoPacote, opcoes);
+            if (typeof window !== 'undefined' && window.PreVendas && window.PreVendas.setFonte) {
+              window.PreVendas.setFonte(novaFonte);
+            }
+            return novaFonte;
+          }
+        }
+      },
+      onEnviarMensagem: async function (ev) {
+        try {
+          if (typeof opcoes.confirmarEnvio === 'function') {
+            await opcoes.confirmarEnvio(ev);
+          }
+        } finally {
+          if (typeof opcoes.recarregar === 'function') {
+            const novoPacote = await opcoes.recarregar();
+            const novaFonte = fonteComConfirmacao(novoPacote, opcoes);
+            if (typeof window !== 'undefined' && window.PreVendas && window.PreVendas.setFonte) {
+              window.PreVendas.setFonte(novaFonte);
+            }
+            return novaFonte;
+          }
+        }
+      }
+    });
+  }
+
   return {
     converterParaFonte: converterParaFonte,
+    fonteComConfirmacao: fonteComConfirmacao,
     carregarPainel: carregarPainel,
     aplicarNoDesktop: aplicarNoDesktop,
     botDaApi: botDaApi

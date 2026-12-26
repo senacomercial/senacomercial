@@ -25,7 +25,7 @@ Enquanto o bot não consultar a trava, ele pode continuar enviando pelo WhatsApp
 |---|---|---|
 | Painel / desktop (leitura) | `Authorization: Bearer …` | `JARVIS_READ_KEY`, `JARVIS_WRITE_KEY` ou `JARVIS_PREVENDAS_KEY` |
 | Painel (assumir, enviar, desligar, criar bot) | Bearer | `JARVIS_WRITE_KEY` ou `JARVIS_PREVENDAS_KEY` |
-| Bot SDR (trava e registro) | Bearer | `JARVIS_PREVENDAS_BOT_KEY` |
+| Bot SDR (trava e registro) | Bearer | chave **daquele** bot: `JARVIS_PREVENDAS_BOT_KEY_SDR_SENA_V4` (legado `JARVIS_PREVENDAS_BOT_KEY` só vale para `sdr-sena-v4`) |
 | Webhook Evolution | Bearer, `apikey` ou `X-Prevendas-Webhook` | `JARVIS_PREVENDAS_WEBHOOK_KEY` |
 
 `EVOLUTION_API_KEY` fica só no backend. O desktop fala com o backend local do app; o backend local chama esta API. A chave da Evolution nunca vai para o frontend.
@@ -48,7 +48,7 @@ Prefixo: `/api/jarvis/pre-vendas`
 | POST | `/bots/:id/conversas/:cid/devolver` | escrita | Devolve a conversa à IA |
 | POST | `/bots/:id/conversas/:cid/enviar` | escrita | Envio humano; exige conversa assumida e `idempotency_key` |
 | GET | `/bots/:id/conexao` | leitura | Estado da conexão Evolution |
-| GET | `/bots/:id/qrcode` | leitura | QR Code (backend chama a Evolution) |
+| GET | `/bots/:id/qrcode` | escrita | QR Code de pareamento; `JARVIS_READ_KEY` não basta |
 | GET/POST | `/bots/:id/trava` | bot | O bot consulta se pode enviar |
 | POST | `/bots/:id/trava/autorizar` | bot | Reserva atômica com `versao` |
 | POST | `/bots/:id/mensagens` | bot | Bot registra mensagem enviada no WhatsApp Web |
@@ -67,13 +67,19 @@ Ignorados: grupos (`@g.us`), status/broadcast (`status@broadcast`, `@broadcast`)
 
 Cada bot só grava na própria instância Evolution.
 
+Identificadores `@lid`: a Evolution v2.3.6+ pode mandar `remoteJid` como `@lid` e o telefone real em `remoteJidAlt`. A ponte unifica os dois na mesma conversa. Sem telefone resolvido, a trava por número falha fechado e o envio humano é recusado.
+
 ## Assumir / devolver / corrida
 
+- `POST .../trava/autorizar` reserva o envio da IA naquela conversa.
+- Enquanto a reserva estiver ativa, `assumir` espera e, se o envio não concluir, responde 409. A transição para humano não confirma no meio do envio da IA.
+- Depois que o bot registra a mensagem, a reserva cai e o humano pode assumir.
+- Repetir `autorizar` com a mesma chave **não** devolve `autorizado: true` se o humano já assumiu.
 - Assumir incrementa `versao` e põe `controle=humano` só naquela conversa.
 - A trava passa a devolver `pode_enviar: false`.
 - Envio humano só ocorre com `controle=humano`.
 - Registro do bot com `versao` antiga devolve 409.
-- Idempotência: a mesma `idempotency_key` não envia nem grava de novo.
+- Idempotência: a chave é gravada **antes** do envio e vale por bot + conversa. A mesma chave em outra conversa envia de novo. Chamadas simultâneas com a mesma chave não disparam duas mensagens.
 
 ## Métricas
 
@@ -98,7 +104,8 @@ Obrigatórias para ligar a ponte:
 - `JARVIS_READ_KEY` / `JARVIS_WRITE_KEY` (já usadas pelo Jarvis)
 - `JARVIS_PREVENDAS_ATIVO=1` (sem isso a ponte responde 404)
 - `JARVIS_PREVENDAS_WEBHOOK_KEY`
-- `JARVIS_PREVENDAS_BOT_KEY`
+- `JARVIS_PREVENDAS_BOT_KEY_SDR_SENA_V4` (ou o legado `JARVIS_PREVENDAS_BOT_KEY`, só para esse bot)
+- Para outro bot: `JARVIS_PREVENDAS_BOT_KEY_<ID>` ou `JARVIS_PREVENDAS_BOT_KEYS` em JSON
 
 Para QR e envio humano pela Evolution:
 

@@ -281,7 +281,8 @@ test('bot registra mensagem com versao; versao antiga e recusada; idempotencia',
 
 test('qrcode e conexao autenticados; chave evolution nao vaza', async () => {
   assert.equal((await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode' })).code, 401);
-  const qr = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode', key: K.read });
+  assert.equal((await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode', key: K.read })).code, 401);
+  const qr = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/qrcode', key: K.write });
   assert.equal(qr.code, 200);
   assert.ok(qr.json.base64);
   assert.ok(!qr.raw.includes(K.evo));
@@ -358,4 +359,234 @@ test('webhook atualiza status e conexao', async () => {
     body: { event: 'connection.update', instance: 'sdr-sena-v4', data: { state: 'open' } }
   });
   assert.equal(cx.json.estado, 'open');
+});
+
+test('regressao: @lid + remoteJidAlt unifica conversa, trava e envio humano', async () => {
+  const lid = {
+    event: 'messages.upsert', instance: 'sdr-sena-v4',
+    data: {
+      key: {
+        remoteJid: '123456789012345@lid',
+        remoteJidAlt: '5511999000001@s.whatsapp.net',
+        addressingMode: 'lid', fromMe: false, id: 'LID-1'
+      },
+      pushName: 'Lead LID',
+      message: { conversation: 'oi lid' },
+      messageTimestamp: 1770000000
+    }
+  };
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: lid });
+  const pn = upsertPayload();
+  pn.data.key.id = 'PN-1';
+  pn.data.message = { conversation: 'oi telefone' };
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: pn });
+
+  const lista = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas', key: K.read });
+  assert.equal(lista.json.conversas.length, 1);
+  assert.equal(lista.json.conversas[0].telefone, '5511999000001');
+
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  const trava = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=5511999000001', key: K.bot });
+  assert.equal(trava.json.pode_enviar, false);
+
+  const envio = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'humano no lid', idempotency_key: 'lid-h1' }
+  });
+  assert.equal(envio.code, 200);
+  assert.equal(evo.enviosMock()[0].number, '5511999000001');
+});
+
+test('regressao: LID sem telefone nao libera trava pelo numero nem envio humano', async () => {
+  await call({
+    method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook,
+    body: {
+      event: 'messages.upsert', instance: 'sdr-sena-v4',
+      data: {
+        key: { remoteJid: '999888777666555@lid', addressingMode: 'lid', fromMe: false, id: 'LID-ONLY' },
+        message: { conversation: 'so lid' },
+        messageTimestamp: 1770000000
+      }
+    }
+  });
+  const lista = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas', key: K.read });
+  const id = lista.json.conversas[0].id;
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/' + encodeURIComponent(id) + '/assumir',
+    key: K.write
+  });
+  const trava = await call({ url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=5511999000001', key: K.bot });
+  assert.equal(trava.json.pode_enviar, false);
+  const envio = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/' + encodeURIComponent(id) + '/enviar',
+    key: K.write,
+    body: { texto: 'nao deve sair', idempotency_key: 'lid-block' }
+  });
+  assert.equal(envio.code, 409);
+  assert.equal(evo.enviosMock().length, 0);
+});
+
+test('regressao: envio humano simultaneo com a mesma chave envia uma vez', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  evo.atrasarEnvioMock(80);
+  const [a, b] = await Promise.all([
+    call({
+      method: 'POST',
+      url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+      key: K.write,
+      body: { texto: 'dup', idempotency_key: 'same-key' }
+    }),
+    call({
+      method: 'POST',
+      url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+      key: K.write,
+      body: { texto: 'dup', idempotency_key: 'same-key' }
+    })
+  ]);
+  assert.equal(evo.enviosMock().length, 1);
+  const codes = [a.code, b.code].sort();
+  assert.ok(codes[0] === 200);
+  assert.ok(codes[1] === 200 || codes[1] === 409);
+});
+
+test('regressao: mesma idempotency_key em outra conversa envia a segunda mensagem', async () => {
+  process.env.JARVIS_PREVENDAS_NUMEROS_TESTE = '5511999000001,5511999000002';
+  for (const [tel, id] of [['5511999000001', 'A'], ['5511999000002', 'B']]) {
+    const p = upsertPayload();
+    p.data.key = { remoteJid: tel + '@s.whatsapp.net', fromMe: false, id: id };
+    await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: p });
+    await call({
+      method: 'POST',
+      url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/' + tel + '/assumir',
+      key: K.write
+    });
+  }
+  const e1 = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/enviar',
+    key: K.write,
+    body: { texto: 'um', idempotency_key: 'reuso' }
+  });
+  const e2 = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000002/enviar',
+    key: K.write,
+    body: { texto: 'dois', idempotency_key: 'reuso' }
+  });
+  assert.equal(e1.code, 200);
+  assert.equal(e2.code, 200);
+  assert.equal(e2.json.duplicado, false);
+  assert.deepEqual(evo.enviosMock().map(function (x) { return x.number; }).sort(), ['5511999000001', '5511999000002']);
+});
+
+test('regressao: autorizar repetido depois de assumir nao libera a IA', async () => {
+  await call({ method: 'POST', url: '/api/jarvis/pre-vendas/webhook', key: K.webhook, body: upsertPayload() });
+  const aut1 = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava/autorizar',
+    key: K.bot,
+    body: { telefone: '5511999000001', idempotency_key: 'aut-1', versao: 1 }
+  });
+  assert.equal(aut1.json.autorizado, true);
+  const assumir = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  assert.equal(assumir.code, 409);
+  await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/mensagens',
+    key: K.bot,
+    body: { telefone: '5511999000001', texto: 'ia', idempotency_key: 'reg-1', versao: 1 }
+  });
+  const assumir2 = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/conversas/5511999000001/assumir',
+    key: K.write
+  });
+  assert.equal(assumir2.code, 200);
+  const aut2 = await call({
+    method: 'POST',
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava/autorizar',
+    key: K.bot,
+    body: { telefone: '5511999000001', idempotency_key: 'aut-1', versao: 1 }
+  });
+  assert.equal(aut2.code, 409);
+  assert.equal(aut2.json.autorizado, false);
+});
+
+test('regressao: chave do bot nao vale para outro bot', async () => {
+  await call({
+    method: 'POST', url: '/api/jarvis/pre-vendas/bots', key: K.write,
+    body: { id: 'sdr-teste-b', nome: 'SDR Teste B', instancia: 'sdr-teste-b' }
+  });
+  const outro = await call({
+    url: '/api/jarvis/pre-vendas/bots/sdr-teste-b/trava?telefone=5511999000001',
+    key: K.bot
+  });
+  assert.equal(outro.code, 401);
+  process.env.JARVIS_PREVENDAS_BOT_KEY_SDR_TESTE_B = 'chave-bot-b';
+  const ok = await call({
+    url: '/api/jarvis/pre-vendas/bots/sdr-teste-b/trava?telefone=5511999000001',
+    key: 'chave-bot-b'
+  });
+  assert.equal(ok.code, 200);
+  const cruzado = await call({
+    url: '/api/jarvis/pre-vendas/bots/sdr-sena-v4/trava?telefone=5511999000001',
+    key: 'chave-bot-b'
+  });
+  assert.equal(cruzado.code, 401);
+});
+
+test('regressao: adaptador so confirma modo depois do servidor', async () => {
+  let modoLocal = 'ia';
+  const pacote = {
+    bots: [{
+      id: 'sdr-sena-v4', name: 'SDR SENA V4', short: 'SENA V4', ini: 'SV', color: '#FFD400',
+      status: 'run', statusTx: 'WhatsApp Web',
+      leads: [{ id: '5511999000001', name: 'Lead', mode: 'ia', msgs: [] }],
+      metricas: { cards: [] }
+    }]
+  };
+  let falhou = false;
+  const fonte = adaptador.fonteComConfirmacao(pacote, {
+    confirmarControle: async function () {
+      falhou = true;
+      throw new Error('api falhou');
+    },
+    recarregar: async function () {
+      return pacote;
+    }
+  });
+  modoLocal = 'hu';
+  let recarregou = null;
+  const fonte2 = adaptador.fonteComConfirmacao(pacote, {
+    confirmarControle: async function () {
+      falhou = true;
+      throw new Error('api falhou');
+    },
+    recarregar: async function () {
+      recarregou = pacote;
+      return pacote;
+    }
+  });
+  await fonte2.onAlterarControle({ bot: fonte2.bots[0], lead: fonte2.bots[0].leads[0], modo: 'hu' });
+  assert.equal(falhou, true);
+  assert.ok(recarregou);
+  assert.equal(adaptador.converterParaFonte(recarregou).bots[0].leads[0].mode, 'ia');
+  assert.equal(modoLocal, 'hu');
 });
