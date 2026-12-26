@@ -9,6 +9,9 @@ function createNeonMock() {
     paineis: new Map(),
     status: null,
     seq: 0,
+    eventos: [],
+    eventoSeq: 0,
+    estados: new Map(),
     failNext: null
   };
 
@@ -19,6 +22,9 @@ function createNeonMock() {
     state.paineis = new Map();
     state.status = null;
     state.seq = 0;
+    state.eventos = [];
+    state.eventoSeq = 0;
+    state.estados = new Map();
     state.failNext = null;
   }
 
@@ -95,6 +101,74 @@ function createNeonMock() {
 
     if (/^SELECT dados FROM jarvis_status /i.test(sql)) {
       return state.status ? [{ dados: state.status.dados }] : [];
+    }
+
+    if (/^INSERT INTO jarvis_eventos /i.test(sql)) {
+      const eventoId = String(params[0]);
+      const existente = state.eventos.find(function (e) { return e.evento_id === eventoId; });
+      if (existente) return [];
+      state.eventoSeq += 1;
+      const row = {
+        seq: state.eventoSeq,
+        evento_id: eventoId,
+        bot_id: String(params[1]),
+        tipo: String(params[2]),
+        dados: parseJson(params[3]),
+        ts: Number(params[4])
+      };
+      state.eventos.push(row);
+      return [row];
+    }
+
+    if (/^SELECT seq, evento_id, bot_id, tipo, dados, ts FROM jarvis_eventos WHERE evento_id/i.test(sql)) {
+      const row = state.eventos.find(function (e) { return e.evento_id === String(params[0]); });
+      return row ? [row] : [];
+    }
+
+    if (/^SELECT seq, evento_id, bot_id, tipo, dados, ts FROM jarvis_eventos WHERE seq/i.test(sql)) {
+      const desde = Number(params[0]) || 0;
+      const limite = Number(params[1]) || 50;
+      return state.eventos
+        .filter(function (e) { return e.seq > desde; })
+        .sort(function (a, b) { return a.seq - b.seq; })
+        .slice(0, limite);
+    }
+
+    if (/^SELECT COALESCE\(MAX\(seq\), 0\) AS ultimo FROM jarvis_eventos/i.test(sql)) {
+      const ultimo = state.eventos.reduce(function (m, e) { return Math.max(m, e.seq); }, 0);
+      return [{ ultimo: ultimo }];
+    }
+
+    if (/^SELECT COALESCE\(MIN\(seq\), 0\) AS menor FROM jarvis_eventos/i.test(sql)) {
+      if (!state.eventos.length) return [{ menor: 0 }];
+      const menor = state.eventos.reduce(function (m, e) { return Math.min(m, e.seq); }, state.eventos[0].seq);
+      return [{ menor: menor }];
+    }
+
+    if (/^DELETE FROM jarvis_eventos /i.test(sql)) {
+      const corte = Number(params[0]) || 0;
+      state.eventos = state.eventos.filter(function (e) { return e.ts >= corte; });
+      return [];
+    }
+
+    if (/^INSERT INTO jarvis_bot_estado /i.test(sql)) {
+      const botId = String(params[0]);
+      const atual = state.estados.get(botId);
+      const seq = Number(params[3]);
+      if (atual && !(atual.seq < seq)) return [];
+      state.estados.set(botId, {
+        bot_id: botId,
+        dados: parseJson(params[1]),
+        atualizado_em: Number(params[2]),
+        seq: seq
+      });
+      return [];
+    }
+
+    if (/^SELECT bot_id, dados, atualizado_em, seq FROM jarvis_bot_estado /i.test(sql)) {
+      return Array.from(state.estados.values()).sort(function (a, b) {
+        return String(a.bot_id).localeCompare(String(b.bot_id));
+      });
     }
 
     const err = new Error('SQL de teste nao suportado: ' + sql);
