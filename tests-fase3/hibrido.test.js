@@ -898,6 +898,158 @@ test('tarefas de hash, cópia aninhada e rótulos não ficam ativas', async () =
   assert.ok(todas.some(function (t) { return t.id === 'tar-duplicata-antiga' && t.inativo; }));
 });
 
+test('mesmo título em duas marcas permanece ativo nas duas', async () => {
+  drive.add({ id: 'pasta-alfa-proj', name: 'Oferta-Teste', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-alfa'], conteudo: '' });
+  drive.add({ id: 'pasta-alfa-dir', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-alfa-proj'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-alfa-proj',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-alfa-dir'],
+    conteudo: '# tarefas\n\n- **Enviar proposta fictícia**\n',
+    md5Checksum: 'md5-tar-alfa-proj',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  drive.add({ id: 'pasta-beta-proj', name: 'Conteudo-Teste', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-beta'], conteudo: '' });
+  drive.add({ id: 'pasta-beta-dir', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-beta-proj'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-beta-proj',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-beta-dir'],
+    conteudo: '# tarefas\n\n- **Enviar proposta fictícia**\n',
+    md5Checksum: 'md5-tar-beta-proj',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const ativas = (await store.listarTarefas()).filter(function (t) { return t.titulo === 'Enviar proposta fictícia'; });
+  assert.equal(ativas.length, 2);
+  assert.ok(ativas.some(function (t) { return /Marca-Ficticia-Alfa/.test(t.caminho); }));
+  assert.ok(ativas.some(function (t) { return /Marca-Ficticia-Beta/.test(t.caminho); }));
+
+  const beta = ativas.find(function (t) { return /Marca-Ficticia-Beta/.test(t.caminho); });
+  beta.inativo = true;
+  beta.inativo_motivo = 'duplicata-ou-copia';
+  await store.upsertTarefa(beta);
+  const corr = await sync.corrigirDados();
+  assert.equal(corr.concluido, true);
+  const depois = (await store.listarTarefas()).filter(function (t) { return t.titulo === 'Enviar proposta fictícia'; });
+  assert.equal(depois.length, 2);
+});
+
+test('índice Pendencias-por-Responsavel só inativa repetição desse arquivo', async () => {
+  drive.add({
+    id: 'file-indice',
+    name: 'Pendencias-por-Responsavel.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-00'],
+    conteudo: [
+      '# índice fictício',
+      '',
+      '- **revisar o espelho fictício do Cofre**',
+      '- **tarefa exclusiva do índice fictício**'
+    ].join('\n'),
+    md5Checksum: 'md5-indice',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  drive.add({ id: 'pasta-alfa-proj2', name: 'Oferta-Teste', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-alfa'], conteudo: '' });
+  drive.add({ id: 'pasta-alfa-dir2', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-alfa-proj2'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-alfa-orig',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-alfa-dir2'],
+    conteudo: '# tarefas\n\n- **revisar o espelho fictício do Cofre**\n',
+    md5Checksum: 'md5-tar-alfa-orig',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const ativas = await store.listarTarefas();
+  const originais = ativas.filter(function (t) { return t.titulo === 'revisar o espelho fictício do Cofre'; });
+  assert.ok(originais.some(function (t) { return t.caminho === '00-Direcao/Tarefas-Pendentes.md'; }));
+  assert.ok(originais.some(function (t) { return /Marca-Ficticia-Alfa/.test(t.caminho); }));
+  assert.ok(!originais.some(function (t) { return t.caminho === '00-Direcao/Pendencias-por-Responsavel.md'; }));
+  assert.ok(ativas.some(function (t) { return t.titulo === 'tarefa exclusiva do índice fictício' && t.caminho === '00-Direcao/Pendencias-por-Responsavel.md'; }));
+  const indice = (await store.listarTarefas({ incluirInativos: true })).find(function (t) {
+    return t.caminho === '00-Direcao/Pendencias-por-Responsavel.md' && t.titulo === 'revisar o espelho fictício do Cofre';
+  });
+  assert.equal(indice.inativo, true);
+  assert.equal(indice.inativo_motivo, 'repeticao-no-indice');
+});
+
+test('carga não baixa nem guarda conteúdo fora do escopo', async () => {
+  drive.add({
+    id: 'file-fora',
+    name: 'notas.txt',
+    mimeType: 'text/plain',
+    parents: ['pasta-00'],
+    conteudo: 'conteudo fora do escopo ficticio',
+    md5Checksum: 'md5-fora',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  const baixados = [];
+  const original = drive.downloadText.bind(drive);
+  drive.downloadText = async function (fileId) {
+    baixados.push(fileId);
+    return original(fileId);
+  };
+  await sync.cargaInicial();
+  assert.ok(baixados.indexOf('file-fora') === -1);
+  const trabalho = await db.getStore().lerTrabalho();
+  const salvo = JSON.stringify(trabalho || {});
+  assert.ok(salvo.indexOf('conteudo fora do escopo ficticio') === -1);
+  assert.ok(!(trabalho.arquivos || []).some(function (a) { return a.id === 'file-fora' || a.conteudo; }));
+  drive.downloadText = original;
+});
+
+test('correção retoma dentro do limite e a conferência diária continua sozinha', async () => {
+  await sync.cargaInicial();
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  const primeira = await sync.corrigirDados();
+  assert.equal(primeira.concluido, false);
+  assert.equal(primeira.continuar, true);
+  let corr = primeira;
+  let voltas = 1;
+  while (!corr.concluido && voltas < 30) {
+    corr = await sync.corrigirDados();
+    voltas += 1;
+  }
+  assert.equal(corr.concluido, true);
+  assert.ok(voltas > 1);
+
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  const fetchOrig = global.fetch;
+  let continuacoes = 0;
+  global.fetch = async function (url, opts) {
+    continuacoes += 1;
+    assert.equal(String(url), 'https://exemplo.teste/api/sena/cron-conferencia');
+    assert.equal(opts.headers.Authorization, 'Bearer ' + K.cron);
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    return { ok: true, status: res.statusCode };
+  };
+  const cron = await call('cron-conferencia', { method: 'GET', key: K.cron });
+  assert.equal(cron.code, 200);
+  const trabalho = await db.getStore().lerTrabalho();
+  assert.equal(trabalho.concluido, true);
+  assert.ok(continuacoes >= 1);
+  global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_PASSOS_MAX;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
 test('carga e conferência retomam depois de um lote parcial e ignoram _backup', async () => {
   drive.add({ id: 'pasta-backup-fin', name: 'Financeiro', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-backup'], conteudo: '' });
   drive.add({

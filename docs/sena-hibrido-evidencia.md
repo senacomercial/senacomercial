@@ -8,7 +8,7 @@ npm test
 
 Resultado em 2026-12-27, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 100 testes, 98 ok, 2 pulados (Postgres local indisponível), 0 falha
+- Node: 104 testes, 102 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
 Regressões da revisão do PR #29:
@@ -33,5 +33,9 @@ Regressões da revisão do PR #29:
 - formato financeiro inválido preserva os dados anteriores e gera aviso
 - tarefa de pasta em hash, cópia aninhada e rótulo não fica ativa; `POST /corrigir` inativa duplicata já gravada
 - carga e conferência retomam depois de lote parcial e não varrem `_backup`
+- mesmo título em duas marcas permanece ativo; tarefa inativada por engano volta ao reler o arquivo
+- índice Pendencias-por-Responsavel só inativa repetição desse arquivo
+- carga não baixa nem guarda conteúdo fora do escopo
+- correção retoma em lote; conferência diária continua sozinha com CRON_SECRET
 
 Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.

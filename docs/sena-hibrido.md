@@ -18,7 +18,7 @@ Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **
 | Tipo | Caminho padrão | Observação |
 | --- | --- | --- |
 | Cliente | `02-Projetos/<marca>/CLAUDE.md` | Ignora `_Modelo-*`, `Exemplo-Talk-Machine` e pastas com nome em hash |
-| Tarefa | `00-Direcao/*.md` de tarefas/pendências e `02-Projetos/<marca>/00-Direcao/` ou `02-Projetos/<marca>/<projeto>/00-Direcao/` | Item `- **título**`. Ignora hash, cópia aninhada, modelo e `_backup`. Rótulo terminado em `:` não vira tarefa |
+| Tarefa | `00-Direcao/*.md` de tarefas/pendências e `02-Projetos/<marca>/00-Direcao/` ou `02-Projetos/<marca>/<projeto>/00-Direcao/` | Item `- **título**`. Ignora hash, `02-Projetos` aninhado, marca repetida no caminho, modelo e `_backup`. Título igual em marcas diferentes não é duplicata. No índice `Pendencias-por-Responsavel.md`, repetição da tarefa original fica inativa; tarefa exclusiva do índice permanece. Rótulo terminado em `:` não vira tarefa |
 | Financeiro | `00-Direcao/Financeiro/AAAA-MM.md` | Markdown mensal ou JSON bruto do Caixa Sena; caminho configurável |
 
 Não espelha `.claude/`, skills, `.git`, credenciais, `.env` nem arquivo fora desses tipos.
@@ -198,7 +198,7 @@ A função `/api/sena/*` tem teto de 60 s. A carga, a conferência e a correçã
 
 A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. A gravação segue em lote. Nada é apagado.
 
-A conferência diária não refaz uma varredura única de 37 min: retoma o mesmo trabalho se o cron ou o POST não terminar numa chamada. Se `cron-conferencia` devolver `continuar: true`, repetir `POST /api/sena/conferencia` até `concluido: true`.
+A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. A conferência diária, se não terminar numa chamada, dispara sozinha a próxima `GET /api/sena/cron-conferencia` com `CRON_SECRET`, até `concluido: true`. Cada continuação respeita o mesmo teto de tempo. Sem a flag de automação ou sem o secret, nada é encadeado.
 
 ## Correção dos dados já gravados em produção
 
@@ -206,7 +206,7 @@ Não executar a partir deste PR. Depois da revisão, do merge autorizado e do de
 
 1. Aplicar `migrations/20261227_sena_hibrido_correcao.sql` no Neon. Sem essa coluna, a carga retomável não grava o cursor.
 2. `POST /api/sena/carga` com a chave admin. Se vier `202`, repetir até `concluido: true`. A carga relê o JSON completo, recalcula ocorrências, ignora backup e inativa arquivo fora do escopo novo.
-3. `POST /api/sena/corrigir` para inativar tarefa duplicada, de hash, de cópia aninhada ou de rótulo que já esteja ativa no banco. Nada é apagado.
+3. `POST /api/sena/corrigir` até `concluido: true`. Inativa só cópia comprovada pelo caminho (hash, `02-Projetos` aninhado, marca repetida ou backup). Título igual em marcas diferentes permanece ativo. Tarefa legítima inativada por engano volta a ficar ativa ao reler o arquivo. No índice `00-Direcao/Pendencias-por-Responsavel.md`, a repetição sai dos ativos e a tarefa original e as exclusivas do índice permanecem. Nada é apagado.
 4. Com `SENA_FINANCEIRO_READ_KEY`, conferir `GET /api/sena/financeiro`: cadastros e ajustes do caixa completo, PF e PJ, e ocorrências recalculadas. `GET /api/sena/resumo-financeiro` deve usar o caixa, sem zerar o mês.
 5. `GET /api/sena/tarefas` não deve listar cópia de pasta em hash nem título `retorno:`, `texto completo enviado:` ou `microtarefas registradas:`.
 6. `GET /api/sena/dessincronias` e `GET /api/sena/dessincronias-financeiro`. Formato inválido preserva o dado anterior e aparece como aviso.
@@ -223,7 +223,7 @@ Não executar a partir deste PR.
 6. Ligar `SENA_HIBRIDO_ATIVO=1` só no ambiente autorizado.
 7. Corrigir os dados existentes com os passos da seção anterior, até a carga terminar.
 8. `POST /api/sena/canal` para o `changes.watch`. Só chamar depois de `carga` com `concluido: true`. Não configure o canal com duração curta (por exemplo 1 hora ou o TTL antigo de 24 h) se a renovação for o cron diário: no Hobby o cron roda uma vez por dia, com folga na hora. O padrão é 6 dias (`SENA_DRIVE_CANAL_TTL_MS`), abaixo do teto de 7 dias do Drive.
-9. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem. A conferência busca mudanças pendentes antes de comparar e retoma se não couber numa chamada.
+9. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem. A conferência busca mudanças pendentes antes de comparar. Se não couber numa chamada, o próprio cron autentica e dispara a continuação até concluir.
 10. Conferir `GET /api/sena/dessincronias` na Galisteu.
 
 ## Limitações
