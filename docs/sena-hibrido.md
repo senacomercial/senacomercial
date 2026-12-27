@@ -18,8 +18,8 @@ Este recurso nasce **desligado**. Merge deste código **não** ativa webhook, **
 | Tipo | Caminho padrão | Observação |
 | --- | --- | --- |
 | Cliente | `02-Projetos/<marca>/CLAUDE.md` | Ignora `_Modelo-*`, `Exemplo-Talk-Machine` e pastas com nome em hash |
-| Tarefa | `00-Direcao/*.md` de tarefas/pendências e `02-Projetos/<marca>/<projeto>/00-Direcao/Tarefas-Pendentes.md` | Formato atual do Cofre: item `- **título**` |
-| Financeiro | `00-Direcao/Financeiro/AAAA-MM.md` | Um arquivo por mês; caminho configurável |
+| Tarefa | `00-Direcao/*.md` de tarefas/pendências e `02-Projetos/<marca>/00-Direcao/` ou `02-Projetos/<marca>/<projeto>/00-Direcao/` | Item `- **título**`. Ignora hash, `02-Projetos` aninhado, marca repetida no caminho, modelo e `_backup`. Título igual em marcas diferentes não é duplicata. No índice `Pendencias-por-Responsavel.md`, repetição da tarefa original fica inativa; tarefa exclusiva do índice permanece. Rótulo terminado em `:` não vira tarefa |
+| Financeiro | `00-Direcao/Financeiro/AAAA-MM.md` | Markdown mensal ou JSON bruto do Caixa Sena; caminho configurável |
 
 Não espelha `.claude/`, skills, `.git`, credenciais, `.env` nem arquivo fora desses tipos.
 
@@ -29,7 +29,27 @@ Se um aviso do Drive chega no meio de sincronização, conferência, carga inici
 
 ## Formato do financeiro
 
-O espelho lê dois formatos no mesmo caminho `00-Direcao/Financeiro/AAAA-MM.md`.
+O espelho lê três formas no mesmo caminho `00-Direcao/Financeiro/AAAA-MM.md`: Markdown anterior, Markdown do Caixa Sena e JSON bruto do Caixa Sena.
+
+### JSON bruto do Caixa Sena
+
+O Financeiro pode gravar o caixa inteiro, sem frontmatter e sem bloco de código, por exemplo em `2026-12.md`. O arquivo **não** é só o mês do nome: traz o caixa completo, PF e PJ.
+
+```json
+{ "v": 3, "base": {}, "settings": {}, "items": [], "ov": {}, "sim": {} }
+```
+
+`items` vira cadastro. `ov` vira ajuste, com chave `id@AAAA-MM-DD`. `settings`, `base`, `v` e `sim` ficam no estado geral. Campo ausente no objeto continua ausente; `null` continua nulo.
+
+### Precedência quando os formatos coexistem
+
+1. JSON completo válido prevalece para cadastros, ajustes, estado e ocorrências de todos os meses. O nome `AAAA-MM.md` não recorta o caixa.
+2. Se houver mais de um JSON completo válido, vale o que tiver mais `items`. Empate: o `modifiedTime` mais recente.
+3. Markdown mensal do Caixa Sena só entra se não houver JSON completo válido. Com JSON ativo, a fatia mensal não é mesclada, para não duplicar cadastro.
+4. Markdown do formato anterior continua sendo lido e gravado. Com caixa ativo, esses lançamentos ficam na cópia e fora das somas. O resumo usa o caixa completo, PF e PJ.
+5. Sem JSON e sem Markdown do Caixa Sena, o resumo usa só o formato anterior.
+
+Arquivo financeiro com formato desconhecido ou JSON inválido **não** inativa os registros anteriores. A cópia permanece e a conferência grava `formato-financeiro-invalido`.
 
 ### Caixa Sena
 
@@ -49,7 +69,7 @@ Data efetiva da ocorrência: o `date` do ajuste tem prioridade; senão, se `rais
 
 Complemento do mínimo da Raíssa: do mês atual até `2027-12`, se `settings.minRaissa > 0`, soma os repasses `raissa` pela data efetiva. Em `2026-11` soma também `settings.raissaPagoNov`. Se faltar mais que `0,004`, nasce a ocorrência `topup@AAAA-MM` (`cadastro_id` `topup`, saída, categoria `equipe`) com o valor faltante, vencimento e data no primeiro dia do mês seguinte. O ajuste `ov` dessa chave, se existir, é aplicado.
 
-Se arquivos ativos do formato anterior e do Caixa Sena existirem juntos, o resumo não mistura os totais: devolve `mistura: true` e um aviso. A conferência também registra `formatos-misturados`.
+Se o JSON completo e o formato anterior estiverem ativos juntos, o resumo usa o caixa e registra `coexistencia_legado`. A conferência grava `formatos-coexistentes`. Sem JSON, Markdown mensal do Caixa Sena junto com o formato anterior ainda gera `formatos-misturados`.
 
 ### Formato anterior
 
@@ -88,10 +108,11 @@ Clientes: o `CLAUDE.md` da marca pode trazer `cliente_status: ativo|inativo`. Se
 | `GET /api/sena/dessincronias` | leitura ou conferência | avisos de tarefas e clientes para a Galisteu |
 | `GET /api/sena/dessincronias-financeiro` | chave financeira ou conferência | avisos do financeiro |
 | `POST /api/sena/drive-webhook` | token do canal (`X-Goog-Channel-Token`) | recebe o push da Drive API |
-| `POST /api/sena/carga` | admin | carga inicial |
-| `POST /api/sena/canal` | admin | cria ou renova o `changes.watch` |
+| `POST /api/sena/carga` | admin | carga inicial retomável; `202` se ainda não terminou |
+| `POST /api/sena/corrigir` | admin | inativa cópia, hash, duplicata e rótulo já gravados; relê tarefas e reconcilia o financeiro |
+| `POST /api/sena/canal` | admin | cria ou renova o `changes.watch`; `202` se a carga ainda não terminou |
 | `POST /api/sena/puxar` | admin | busca mudanças agora |
-| `POST /api/sena/conferencia` | `SENA_CONFERENCIA_KEY` ou admin | compara Drive e Neon |
+| `POST /api/sena/conferencia` | `SENA_CONFERENCIA_KEY` ou admin | compara Drive e Neon, também retomável |
 | `GET /api/sena/cron-canal` | `CRON_SECRET` | renovação automática, só com automação ligada |
 | `GET /api/sena/cron-conferencia` | `CRON_SECRET` | conferência automática, só com automação ligada |
 
@@ -145,8 +166,12 @@ Opcionais:
 - `SENA_COFRE_TAREFAS_NOMES`
 - `SENA_DRIVE_CANAL_TTL_MS` (padrão 6 dias)
 - `SENA_HIBRIDO_LOCK_MS`
+- `SENA_HIBRIDO_ORCAMENTO_MS` (padrão 45 s, abaixo do teto de 60 s)
+- `SENA_HIBRIDO_LOTE_ARQUIVOS`
+- `SENA_HIBRIDO_PARALELO`
 - `SENA_HIBRIDO_FUSO` (padrão `America/Fortaleza`)
 - `SENA_HIBRIDO_MES_REF` (`AAAA-MM`, só para teste)
+- `SENA_HIBRIDO_CRON_CONFERENCIA_URL` (URL HTTPS fixa da continuação; se faltar, usa o domínio da Vercel)
 
 Chaves, tokens e senhas **somente** por variável de ambiente.
 
@@ -168,17 +193,46 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 - `/api/jarvis/*` não muda.
 - Depois de ter ligado: remova as flags, peça para expirar o canal do Drive e faça redeploy. As tabelas `sena_` ficam; nada é apagado.
 
-## Passos de ativação (não executar neste PR)
+## Carga, sincronização e conferência na Vercel
+
+A função `/api/sena/*` tem teto de 60 s. A carga, a conferência e a correção gravam o progresso em `sena_sync_estado.trabalho` e param perto de 45 s. A resposta `202` com `continuar: true` pede outra chamada; a seguinte retoma do cursor.
+
+A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. A gravação segue em lote. Nada é apagado.
+
+A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. Se a conferência diária encontra carga incompleta, o cron retoma a carga e só depois confere. Se uma chamada não terminar, a próxima `GET /api/sena/cron-conferencia` é disparada com `CRON_SECRET`. O destino sai só de `SENA_HIBRIDO_CRON_CONFERENCIA_URL` ou do domínio confiável da Vercel (`VERCEL_PROJECT_PRODUCTION_URL` ou `VERCEL_URL`). O cabeçalho `Host` não decide esse destino. A chamada usa `redirect: 'manual'` e não segue redirecionamento com o segredo.
+
+Toda continuação, de carga ou de conferência, incrementa o contador global. O limite é 80. Se o progresso não mudar, a cadeia para e grava `continuacao-sem-progresso`. No limite, grava `continuacao-limite`.
+
+No início de cada execução diária do cron, o contador e o registro de progresso zeram. O ponto de retomada do trabalho permanece. O limite vale só dentro da mesma cadeia.
+
+A continuação responde `202` assim que aceita o pedido e executa o trabalho em segundo plano com `waitUntil`. A chamada anterior só espera essa aceitação, não o fim da cadeia. O destino do `CRON_SECRET` aceita `senacomercial.com` e os domínios exatos de `VERCEL_URL` e `VERCEL_PROJECT_PRODUCTION_URL`. Outro `*.vercel.app` é recusado.
+
+Para verificar: a continuação aparece nos logs com resposta `202` antes do trabalho seguinte terminar; `GET /api/sena/dessincronias` mostra aviso se a cadeia parou; e o contador de um dia novo começa em zero.
+
+## Correção dos dados já gravados em produção
+
+Não executar a partir deste PR. Depois da revisão, do merge autorizado e do deploy autorizado:
+
+1. Aplicar `migrations/20261227_sena_hibrido_correcao.sql` no Neon. Sem essa coluna, a carga retomável não grava o cursor.
+2. `POST /api/sena/carga` com a chave admin. Se vier `202`, repetir até `concluido: true`. A carga relê o JSON completo, recalcula ocorrências, ignora backup e inativa arquivo fora do escopo novo.
+3. `POST /api/sena/corrigir` até `concluido: true`. Inativa só cópia comprovada pelo caminho (hash, `02-Projetos` aninhado, marca repetida ou backup). Título igual em marcas diferentes permanece ativo. Tarefa legítima inativada por engano volta a ficar ativa ao reler o arquivo. No índice `00-Direcao/Pendencias-por-Responsavel.md`, a repetição sai dos ativos e a tarefa original e as exclusivas do índice permanecem. Nada é apagado.
+4. Com `SENA_FINANCEIRO_READ_KEY`, conferir `GET /api/sena/financeiro`: cadastros e ajustes do caixa completo, PF e PJ, e ocorrências recalculadas. `GET /api/sena/resumo-financeiro` deve usar o caixa, sem zerar o mês.
+5. `GET /api/sena/tarefas` não deve listar cópia de pasta em hash nem título `retorno:`, `texto completo enviado:` ou `microtarefas registradas:`.
+6. `GET /api/sena/dessincronias` e `GET /api/sena/dessincronias-financeiro`. Formato inválido preserva o dado anterior e aparece como aviso.
+
+## Passos para ativar o canal do Drive e a reconciliação diária
+
+Não executar a partir deste PR.
 
 1. Revisar o PR.
-2. Aplicar `migrations/20261226_sena_hibrido.sql` primeiro num branch/banco de teste do Neon. A API não cria tabela sozinha.
-3. Aplicar os papéis de `migrations/20261226_sena_hibrido_papeis.sql` com senha fora do git. O papel geral **não** recebe GRANT em `sena_cofre_financeiro`.
+2. Aplicar `migrations/20261226_sena_hibrido.sql` e `migrations/20261227_sena_hibrido_correcao.sql` primeiro num branch/banco de teste do Neon. A API não cria tabela nem coluna sozinha.
+3. Aplicar os papéis de `migrations/20261226_sena_hibrido_papeis.sql` com senha fora do git. O papel geral **não** recebe GRANT em `sena_cofre_financeiro`. O financeiro continua só em `sena_financeiro_app`.
 4. Configurar as variáveis dedicadas na Vercel **depois** da revisão. Este trabalho não configura a Vercel.
 5. Entregar aos bots, só por variável de ambiente, as chaves novas `SENA_HIBRIDO_WRITE_KEY` (gravação de mensagens, disparos e respostas), `SENA_HIBRIDO_READ_KEY` (leitura) e `SENA_FINANCEIRO_READ_KEY` (financeiro). As chaves antigas do Jarvis **não** autenticam este canal.
 6. Ligar `SENA_HIBRIDO_ATIVO=1` só no ambiente autorizado.
-7. `POST /api/sena/carga` com a chave admin.
-8. `POST /api/sena/canal` para o `changes.watch`. Não configure o canal com duração curta (por exemplo 1 hora ou o TTL antigo de 24 h) se a renovação for o cron diário: no Hobby o cron roda uma vez por dia, com folga na hora. O padrão é 6 dias (`SENA_DRIVE_CANAL_TTL_MS`), abaixo do teto de 7 dias do Drive.
-9. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem. A conferência busca mudanças pendentes antes de comparar.
+7. Corrigir os dados existentes com os passos da seção anterior, até a carga terminar.
+8. `POST /api/sena/canal` para o `changes.watch`. Só chamar depois de `carga` com `concluido: true`. Não configure o canal com duração curta (por exemplo 1 hora ou o TTL antigo de 24 h) se a renovação for o cron diário: no Hobby o cron roda uma vez por dia, com folga na hora. O padrão é 6 dias (`SENA_DRIVE_CANAL_TTL_MS`), abaixo do teto de 7 dias do Drive.
+9. Só então, se autorizado: `CRON_SECRET` e `SENA_HIBRIDO_AUTOMACAO_ATIVA=1`. Os crons diários renovam o canal e conferem. A conferência busca mudanças pendentes antes de comparar. Se não couber numa chamada, o próprio cron autentica e dispara a continuação até concluir.
 10. Conferir `GET /api/sena/dessincronias` na Galisteu.
 
 ## Limitações
@@ -198,6 +252,7 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 - `lib/sena-hibrido-*.js`
 - `migrations/20261226_sena_hibrido.sql`
 - `migrations/20261226_sena_hibrido_papeis.sql`
+- `migrations/20261227_sena_hibrido_correcao.sql`
 - `exemplos/cofre-ficticio/`
 - `tests-fase3/hibrido.test.js`
 - `tests-fase3/drive-mock.js`
