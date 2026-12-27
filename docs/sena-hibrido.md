@@ -203,7 +203,11 @@ A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. Se a
 
 Toda continuação, de carga ou de conferência, incrementa o contador global. O limite é 80. Se o progresso não mudar, a cadeia para e grava `continuacao-sem-progresso`. No limite, grava `continuacao-limite`.
 
-Na Vercel, `waitUntil` mantém a função viva até a próxima chamada ser aceita. Para verificar: nos logs da função, a continuação aparece depois da resposta do cron; `GET /api/sena/dessincronias` mostra aviso se a cadeia parou; e uma carga incompleta seguida do cron deve terminar a carga e a conferência sem repetir o mesmo cursor.
+No início de cada execução diária do cron, o contador e o registro de progresso zeram. O ponto de retomada do trabalho permanece. O limite vale só dentro da mesma cadeia.
+
+A continuação responde `202` assim que aceita o pedido e executa o trabalho em segundo plano com `waitUntil`. A chamada anterior só espera essa aceitação, não o fim da cadeia. O destino do `CRON_SECRET` aceita `senacomercial.com` e os domínios exatos de `VERCEL_URL` e `VERCEL_PROJECT_PRODUCTION_URL`. Outro `*.vercel.app` é recusado.
+
+Para verificar: a continuação aparece nos logs com resposta `202` antes do trabalho seguinte terminar; `GET /api/sena/dessincronias` mostra aviso se a cadeia parou; e o contador de um dia novo começa em zero.
 
 ## Correção dos dados já gravados em produção
 

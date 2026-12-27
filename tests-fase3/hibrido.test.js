@@ -1038,10 +1038,12 @@ test('correção retoma dentro do limite e a conferência diária continua sozin
     };
     const res = mkRes();
     await handler(req, res);
+    await sync.aguardarCronPendente();
     return { ok: true, status: res.statusCode };
   };
   const cron = await call('cron-conferencia', { method: 'GET', key: K.cron });
   assert.equal(cron.code, 200);
+  await sync.aguardarCronPendente();
   const trabalho = await db.getStore().lerTrabalho();
   assert.equal(trabalho.concluido, true);
   assert.ok(continuacoes >= 1);
@@ -1069,11 +1071,12 @@ test('cron com carga incompleta retoma a carga e não entra em cadeia sem fim', 
       method: 'GET',
       url: '/api/sena/cron-conferencia',
       query: { acao: 'cron-conferencia' },
-      headers: { authorization: 'Bearer ' + K.cron, host: 'atacante.exemplo' },
+      headers: { authorization: 'Bearer ' + K.cron, host: 'atacante.exemplo', 'x-sena-continuacao': '1' },
       on: function () {}
     };
     const res = mkRes();
     await handler(req, res);
+    await sync.aguardarCronPendente();
     return { ok: true, status: res.statusCode, headers: { get: function () { return null; } } };
   };
   const cron = await call('cron-conferencia', {
@@ -1109,11 +1112,112 @@ test('continuação do cron ignora Host e não segue redirecionamento', async ()
   assert.equal(semUrl.agendado, false);
   assert.equal(destinos.length, 0);
 
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://outro-projeto.vercel.app/api/sena/cron-conferencia';
+  const vercelAlheio = await sync.agendarContinuacaoConferencia();
+  assert.equal(vercelAlheio.agendado, false);
+  assert.equal(destinos.length, 0);
+
+  await db.getStore().salvarTrabalho({ tipo: 'conferencia', concluido: false, continuacoes: 0, ultimo_progresso: '' });
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://senacomercial.com/api/sena/cron-conferencia';
+  const dominio = await sync.agendarContinuacaoConferencia();
+  assert.equal(dominio.agendado, false);
+  assert.deepEqual(destinos, ['https://senacomercial.com/api/sena/cron-conferencia']);
+
+  destinos = [];
+  await db.getStore().salvarTrabalho({ tipo: 'conferencia', concluido: false, continuacoes: 0, ultimo_progresso: '' });
+  process.env.VERCEL_URL = 'senacomercial-git-teste.vercel.app';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://senacomercial-git-teste.vercel.app/api/sena/cron-conferencia';
+  const proprio = await sync.agendarContinuacaoConferencia();
+  assert.equal(proprio.agendado, false);
+  assert.deepEqual(destinos, ['https://senacomercial-git-teste.vercel.app/api/sena/cron-conferencia']);
+
+  destinos = [];
+  await db.getStore().salvarTrabalho({ tipo: 'conferencia', concluido: false, continuacoes: 0, ultimo_progresso: '' });
+  global.fetch = async function (url) {
+    destinos.push(String(url));
+    return { ok: true, status: 202, headers: { get: function () { return null; } } };
+  };
   process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
   const comUrl = await sync.agendarContinuacaoConferencia();
   assert.equal(comUrl.agendado, true);
   assert.deepEqual(destinos, ['https://exemplo.teste/api/sena/cron-conferencia']);
   global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  delete process.env.VERCEL_URL;
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+test('contador do cron zera a cada dia e a chamada atual termina antes da próxima concluir', async () => {
+  await sync.cargaInicial();
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  const fetchOrig = global.fetch;
+  const contadores = [];
+  let diaAtual = 0;
+  global.fetch = async function (url, opts) {
+    assert.equal(opts.headers['X-Sena-Continuacao'], '1');
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron, 'x-sena-continuacao': '1' },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    assert.equal(res.statusCode, 202);
+    const antes = await db.getStore().lerTrabalho();
+    if (!contadores.length || contadores[contadores.length - 1].dia !== diaAtual) {
+      contadores.push({ dia: diaAtual, primeiro: Number(antes && antes.continuacoes) || 0 });
+    }
+    await sync.aguardarCronPendente();
+    return { ok: true, status: 202 };
+  };
+
+  for (let dia = 0; dia < 3; dia++) {
+    diaAtual = dia;
+    await db.getStore().salvarTrabalho({ tipo: 'conferencia', fase: 'concluido', concluido: true, continuacoes: 9, ultimo_progresso: 'antigo' });
+    const cron = await call('cron-conferencia', { method: 'GET', key: K.cron });
+    assert.equal(cron.code, 200);
+    await sync.aguardarCronPendente();
+    const trabalho = await db.getStore().lerTrabalho();
+    assert.equal(trabalho.concluido, true);
+    assert.ok((Number(trabalho.continuacoes) || 0) < 9);
+  }
+  assert.equal(contadores.length, 3);
+  assert.ok(contadores.every(function (c) { return c.primeiro === 1; }));
+
+  await db.getStore().salvarTrabalho({ tipo: 'conferencia', fase: 'concluido', concluido: true, continuacoes: 0 });
+  let liberar;
+  const espera = new Promise(function (resolve) { liberar = resolve; });
+  let trabalhoDaContinuacaoTerminou = false;
+  global.__senaAntesTrabalhoCron = async function () {
+    await espera;
+    trabalhoDaContinuacaoTerminou = true;
+  };
+  global.fetch = async function (url, opts) {
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron, 'x-sena-continuacao': opts.headers['X-Sena-Continuacao'] },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    return { ok: true, status: res.statusCode };
+  };
+  const atual = await call('cron-conferencia', { method: 'GET', key: K.cron });
+  assert.equal(atual.code, 200);
+  assert.equal(trabalhoDaContinuacaoTerminou, false);
+  liberar();
+  await sync.aguardarCronPendente();
+  assert.equal(trabalhoDaContinuacaoTerminou, true);
+
+  delete global.__senaAntesTrabalhoCron;
+  global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_PASSOS_MAX;
   delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
   process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
 });
