@@ -16,8 +16,21 @@
   "functions": {
     "api/jarvis/[acao].js": {
       "maxDuration": 300
+    },
+    "api/sena/[acao].js": {
+      "maxDuration": 60
     }
   },
+  "crons": [
+    {
+      "path": "/api/sena/cron-canal",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/sena/cron-conferencia",
+      "schedule": "0 7 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(fonts|vendor|img)/(.*)",
