@@ -171,6 +171,7 @@ Opcionais:
 - `SENA_HIBRIDO_PARALELO`
 - `SENA_HIBRIDO_FUSO` (padrão `America/Fortaleza`)
 - `SENA_HIBRIDO_MES_REF` (`AAAA-MM`, só para teste)
+- `SENA_HIBRIDO_CRON_CONFERENCIA_URL` (URL HTTPS fixa da continuação; se faltar, usa o domínio da Vercel)
 
 Chaves, tokens e senhas **somente** por variável de ambiente.
 
@@ -198,7 +199,11 @@ A função `/api/sena/*` tem teto de 60 s. A carga, a conferência e a correçã
 
 A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. A gravação segue em lote. Nada é apagado.
 
-A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. A conferência diária, se não terminar numa chamada, dispara sozinha a próxima `GET /api/sena/cron-conferencia` com `CRON_SECRET`, até `concluido: true`. Cada continuação respeita o mesmo teto de tempo. Sem a flag de automação ou sem o secret, nada é encadeado.
+A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. Se a conferência diária encontra carga incompleta, o cron retoma a carga e só depois confere. Se uma chamada não terminar, a próxima `GET /api/sena/cron-conferencia` é disparada com `CRON_SECRET`. O destino sai só de `SENA_HIBRIDO_CRON_CONFERENCIA_URL` ou do domínio confiável da Vercel (`VERCEL_PROJECT_PRODUCTION_URL` ou `VERCEL_URL`). O cabeçalho `Host` não decide esse destino. A chamada usa `redirect: 'manual'` e não segue redirecionamento com o segredo.
+
+Toda continuação, de carga ou de conferência, incrementa o contador global. O limite é 80. Se o progresso não mudar, a cadeia para e grava `continuacao-sem-progresso`. No limite, grava `continuacao-limite`.
+
+Na Vercel, `waitUntil` mantém a função viva até a próxima chamada ser aceita. Para verificar: nos logs da função, a continuação aparece depois da resposta do cron; `GET /api/sena/dessincronias` mostra aviso se a cadeia parou; e uma carga incompleta seguida do cron deve terminar a carga e a conferência sem repetir o mesmo cursor.
 
 ## Correção dos dados já gravados em produção
 

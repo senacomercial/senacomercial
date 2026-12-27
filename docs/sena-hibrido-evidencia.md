@@ -8,7 +8,7 @@ npm test
 
 Resultado em 2026-12-27, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 104 testes, 102 ok, 2 pulados (Postgres local indisponível), 0 falha
+- Node: 106 testes, 104 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
 Regressões da revisão do PR #29:
@@ -37,5 +37,7 @@ Regressões da revisão do PR #29:
 - índice Pendencias-por-Responsavel só inativa repetição desse arquivo
 - carga não baixa nem guarda conteúdo fora do escopo
 - correção retoma em lote; conferência diária continua sozinha com CRON_SECRET
+- cron com carga incompleta retoma a carga e não entra em cadeia sem fim
+- continuação do cron ignora Host e não segue redirecionamento
 
 Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.

@@ -1028,6 +1028,7 @@ test('correção retoma dentro do limite e a conferência diária continua sozin
     continuacoes += 1;
     assert.equal(String(url), 'https://exemplo.teste/api/sena/cron-conferencia');
     assert.equal(opts.headers.Authorization, 'Bearer ' + K.cron);
+    assert.equal(opts.redirect, 'manual');
     const req = {
       method: 'GET',
       url: '/api/sena/cron-conferencia',
@@ -1046,6 +1047,73 @@ test('correção retoma dentro do limite e a conferência diária continua sozin
   assert.ok(continuacoes >= 1);
   global.fetch = fetchOrig;
   delete process.env.SENA_HIBRIDO_PASSOS_MAX;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+test('cron com carga incompleta retoma a carga e não entra em cadeia sem fim', async () => {
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  const carga = await sync.cargaInicial();
+  assert.equal(carga.concluido, false);
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  const fetchOrig = global.fetch;
+  let continuacoes = 0;
+  global.fetch = async function (url, opts) {
+    continuacoes += 1;
+    assert.ok(continuacoes < 40, 'cadeia de continuacao sem fim');
+    assert.equal(String(url), 'https://exemplo.teste/api/sena/cron-conferencia');
+    assert.equal(opts.redirect, 'manual');
+    assert.equal(String(url).indexOf('atacante.exemplo'), -1);
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron, host: 'atacante.exemplo' },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    return { ok: true, status: res.statusCode, headers: { get: function () { return null; } } };
+  };
+  const cron = await call('cron-conferencia', {
+    method: 'GET',
+    key: K.cron,
+    headers: { host: 'atacante.exemplo' }
+  });
+  assert.equal(cron.code, 200);
+  const trabalho = await db.getStore().lerTrabalho();
+  assert.equal(trabalho.concluido, true);
+  assert.ok(continuacoes >= 1);
+  assert.ok(continuacoes < 40);
+  const clientes = await db.getStore().listarClientes();
+  assert.equal(clientes.length, 2);
+  global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_PASSOS_MAX;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+test('continuação do cron ignora Host e não segue redirecionamento', async () => {
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  delete process.env.VERCEL_URL;
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const fetchOrig = global.fetch;
+  let destinos = [];
+  global.fetch = async function (url) {
+    destinos.push(String(url));
+    return { ok: false, status: 302, headers: { get: function () { return 'https://atacante.exemplo/roubo'; } } };
+  };
+  const semUrl = await sync.agendarContinuacaoConferencia();
+  assert.equal(semUrl.agendado, false);
+  assert.equal(destinos.length, 0);
+
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  const comUrl = await sync.agendarContinuacaoConferencia();
+  assert.equal(comUrl.agendado, true);
+  assert.deepEqual(destinos, ['https://exemplo.teste/api/sena/cron-conferencia']);
+  global.fetch = fetchOrig;
   delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
   process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
 });
