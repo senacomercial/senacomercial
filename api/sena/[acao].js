@@ -5,7 +5,7 @@
 //   GET  /api/sena/financeiro | resumo-financeiro     (chave financeira)
 //   GET  /api/sena/dessincronias | dessincronias-financeiro
 //   POST /api/sena/drive-webhook                     (token do canal)
-//   POST /api/sena/carga | canal | conferencia | puxar (chave admin)
+//   POST /api/sena/carga | corrigir | canal | conferencia | puxar (chave admin)
 // Não altera /api/jarvis/*. Não escreve no Drive.
 
 const hibrido = require('../../lib/sena-hibrido-api');

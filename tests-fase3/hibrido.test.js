@@ -672,10 +672,9 @@ test('formatos financeiros misturados geram aviso e não somam juntos', () => {
   const caixaLib = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
   const ocs = caixaLib.gerarOcorrencias(caixaParsed.cadastros, caixaParsed.ajustes, '2026-10');
   const resumo = md.calcularFinanceiro(legado.lancamentos.concat(ocs), Date.parse('2026-10-20T12:00:00Z'), '2026-10');
-  assert.equal(resumo.mistura, true);
-  assert.equal(resumo.mrr, null);
-  assert.equal(resumo.a_receber, null);
-  assert.match(resumo.aviso, /não mistura/);
+  assert.equal(resumo.coexistencia_legado, true);
+  assert.equal(resumo.mrr, 1400);
+  assert.match(resumo.aviso, /prevalece/);
 });
 
 test('conferência acusa alteração só no Neon e formatos misturados, sem apagar', async () => {
@@ -710,8 +709,8 @@ test('conferência acusa alteração só no Neon e formatos misturados, sem apag
   assert.ok(avisos2.some(function (a) { return a.motivo === 'formatos-misturados'; }));
   const resumo = await call('resumo-financeiro', { key: K.fin, qs: '?mes=2026-10' });
   assert.equal(resumo.code, 200);
-  assert.equal(resumo.json.resumo.mistura, true);
-  assert.equal(resumo.json.resumo.mrr, null);
+  assert.equal(resumo.json.resumo.coexistencia_legado, true);
+  assert.equal(resumo.json.resumo.mrr, 1400);
 });
 
 test('MRR usa o mês do vencimento original quando o ajuste muda a data de mês', () => {
@@ -753,6 +752,206 @@ test('MRR usa o mês do vencimento original quando o ajuste muda a data de mês'
   assert.equal(resumoDez.mrr, 1000);
   assert.equal(resumoNov.a_receber, 0);
   assert.equal(resumoDez.a_receber, 2000);
+});
+
+function jsonCaixaFicticio() {
+  return fs.readFileSync(path.join(raiz, 'exemplos/cofre-ficticio/00-Direcao/Financeiro/caixa-completo-ficticio.json'), 'utf8');
+}
+
+test('JSON bruto do Caixa Sena lê o caixa completo com PF e PJ', () => {
+  const parsed = md.parseFinanceiro('00-Direcao/Financeiro/2026-12.md', jsonCaixaFicticio());
+  assert.equal(parsed.formato, 'caixa');
+  assert.equal(parsed.completo, true);
+  assert.equal(parsed.cadastros.length, 3);
+  assert.equal(parsed.ajustes.length, 2);
+  assert.equal(parsed.cadastros.find(function (c) { return c.id === 'cx-pf-retirada'; }).campos.conta.valor, 'pf');
+  assert.equal(parsed.cadastros.find(function (c) { return c.id === 'cx-pj-mensal'; }).campos.conta.valor, 'pj');
+  const caixaLib = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const ocs = caixaLib.gerarOcorrencias(parsed.cadastros, parsed.ajustes, '2026-12', { settings: parsed.estado.dados.settings, mesAtual: '2026-12' });
+  const mensal = ocs.find(function (o) { return o.id === 'cx-pj-mensal@2026-12-10'; });
+  assert.equal(mensal.status_caixa, 'paid');
+  assert.equal(mensal.data, '2026-12-11');
+  const resumo = md.calcularFinanceiro(ocs, Date.parse('2026-12-20T12:00:00Z'), '2026-12');
+  assert.equal(resumo.mrr, 1500);
+  assert.equal(resumo.a_pagar_por_conta.pf, 200);
+});
+
+test('JSON completo coexiste com Markdown mensal sem duplicar nem perder o caixa', async () => {
+  drive.mutate('file-fin', {
+    conteudo: jsonCaixaFicticio(),
+    md5Checksum: 'md5-json-caixa-ficticio',
+    modifiedTime: '2026-12-02T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const bruto = await store.listarFinanceiroBruto({ incluirInativos: true });
+  const cadastros = bruto.filter(function (x) { return x.especie === 'cadastro' && !x.inativo; });
+  assert.equal(cadastros.length, 3);
+  assert.ok(cadastros.every(function (c) { return c.file_id === 'file-fin'; }));
+  const legado = (await store.listarLancamentos({ incluirInativos: true })).filter(function (l) { return l.id === 'fin-fic-101'; });
+  assert.equal(legado.length, 1);
+  assert.equal(legado[0].inativo, false);
+  const ocorrencias = bruto.filter(function (x) { return x.especie === 'ocorrencia' && !x.inativo; });
+  assert.ok(ocorrencias.some(function (o) { return o.id === 'cx-pj-mensal@2026-12-10'; }));
+  assert.ok(ocorrencias.some(function (o) { return String(o.id).indexOf('cx-pf-retirada@') === 0; }));
+  const resumo = await call('resumo-financeiro', { key: K.fin, qs: '?mes=2026-12' });
+  assert.equal(resumo.code, 200);
+  assert.equal(resumo.json.resumo.mrr, 1500);
+  assert.equal(resumo.json.resumo.coexistencia_legado, true);
+  const geral = await call('financeiro', { key: K.read });
+  assert.equal(geral.code, 401);
+});
+
+test('formato financeiro inválido preserva dados anteriores e gera aviso', async () => {
+  drive.mutate('file-fin', {
+    conteudo: jsonCaixaFicticio(),
+    md5Checksum: 'md5-json-antes-invalido',
+    modifiedTime: '2026-12-03T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const antes = (await store.listarFinanceiroBruto({ incluirInativos: true })).filter(function (x) { return x.especie === 'cadastro' && !x.inativo; });
+  assert.equal(antes.length, 3);
+  drive.mutate('file-fin', {
+    conteudo: '{ isto nao e um caixa valido',
+    md5Checksum: 'md5-json-invalido',
+    modifiedTime: '2026-12-04T12:00:00.000Z'
+  });
+  await store.salvarEstadoSync({ page_token: '1' });
+  await sync.puxarMudancas();
+  const depois = (await store.listarFinanceiroBruto({ incluirInativos: true })).filter(function (x) { return x.especie === 'cadastro' && !x.inativo; });
+  assert.equal(depois.length, 3);
+  const avisos = await store.listarAvisos();
+  assert.ok(avisos.some(function (a) { return a.motivo === 'formato-financeiro-invalido'; }));
+  const ocorrencias = (await store.listarFinanceiroBruto({ incluirInativos: true })).filter(function (x) { return x.especie === 'ocorrencia' && !x.inativo; });
+  assert.ok(ocorrencias.length >= 1);
+});
+
+test('tarefas de hash, cópia aninhada e rótulos não ficam ativas', async () => {
+  const hash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  drive.add({ id: 'pasta-hash', name: hash, mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-proj'], conteudo: '' });
+  drive.add({ id: 'pasta-hash-proj', name: '02-Projetos', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-hash'], conteudo: '' });
+  drive.add({ id: 'pasta-hash-marca', name: 'Agendeasy', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-hash-proj'], conteudo: '' });
+  drive.add({ id: 'pasta-hash-dir', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-hash-marca'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-hash',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-hash-dir'],
+    conteudo: '# copia\n\n- **revisar o espelho fictício do Cofre**\n',
+    md5Checksum: 'md5-tar-hash',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  drive.add({ id: 'pasta-as', name: 'AS-Conexoes', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-proj'], conteudo: '' });
+  drive.add({ id: 'pasta-as-nested', name: 'AS-Conexoes', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-as'], conteudo: '' });
+  drive.add({ id: 'pasta-as-dir', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-as-nested'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-as',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-as-dir'],
+    conteudo: [
+      '# tarefas',
+      '',
+      '- **ligar o cliente fictício AS**',
+      '- **retorno:**',
+      '- **texto completo enviado:**',
+      '- **microtarefas registradas:**'
+    ].join('\n'),
+    md5Checksum: 'md5-tar-as',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  drive.add({ id: 'pasta-as-real', name: 'Site', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-as'], conteudo: '' });
+  drive.add({ id: 'pasta-as-real-dir', name: '00-Direcao', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-as-real'], conteudo: '' });
+  drive.add({
+    id: 'file-tar-as-real',
+    name: 'Tarefas-Pendentes.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-as-real-dir'],
+    conteudo: '# tarefas\n\n- **ligar o cliente fictício AS**\n',
+    md5Checksum: 'md5-tar-as-real',
+    modifiedTime: '2026-01-15T12:00:00.000Z'
+  });
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const ativas = await store.listarTarefas();
+  assert.ok(!ativas.some(function (t) { return /retorno:|texto completo enviado:|microtarefas registradas:/.test(t.titulo); }));
+  const as = ativas.filter(function (t) { return t.titulo === 'ligar o cliente fictício AS'; });
+  assert.equal(as.length, 1);
+  assert.equal(as[0].caminho, '02-Projetos/AS-Conexoes/Site/00-Direcao/Tarefas-Pendentes.md');
+  const arquivos = await store.listarArquivos();
+  assert.ok(!arquivos.some(function (a) { return a.file_id === 'file-tar-hash' && a.ativo; }));
+
+  await store.upsertTarefa({
+    id: 'tar-duplicata-antiga',
+    file_id: 'file-tar-as',
+    titulo: 'ligar o cliente fictício AS',
+    status: 'aberta',
+    caminho: '02-Projetos/AS-Conexoes/AS-Conexoes/00-Direcao/Tarefas-Pendentes.md',
+    inativo: false
+  });
+  const corr = await sync.corrigirDados();
+  assert.equal(corr.ok, true);
+  const depois = await store.listarTarefas();
+  assert.equal(depois.filter(function (t) { return t.titulo === 'ligar o cliente fictício AS'; }).length, 1);
+  const todas = await store.listarTarefas({ incluirInativos: true });
+  assert.ok(todas.some(function (t) { return t.id === 'tar-duplicata-antiga' && t.inativo; }));
+});
+
+test('carga e conferência retomam depois de um lote parcial e ignoram _backup', async () => {
+  drive.add({ id: 'pasta-backup-fin', name: 'Financeiro', mimeType: 'application/vnd.google-apps.folder', parents: ['pasta-backup'], conteudo: '' });
+  drive.add({
+    id: 'file-backup-fin',
+    name: '2026-01.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-backup-fin'],
+    conteudo: '# backup ficticio\n',
+    md5Checksum: 'md5-backup',
+    modifiedTime: '2026-01-01T00:00:00.000Z'
+  });
+  let listas = 0;
+  const original = drive.listChildren.bind(drive);
+  drive.listChildren = async function (folderId) {
+    listas += 1;
+    if (folderId === 'pasta-backup' || folderId === 'pasta-backup-fin') {
+      throw new Error('nao deveria varrer _backup');
+    }
+    return original(folderId);
+  };
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  process.env.SENA_HIBRIDO_LOTE_ARQUIVOS = '1';
+  const primeira = await sync.cargaInicial();
+  assert.equal(primeira.ok, true);
+  assert.equal(primeira.concluido, false);
+  assert.equal(primeira.continuar, true);
+  let voltas = 1;
+  let ultima = primeira;
+  while (!ultima.concluido && voltas < 40) {
+    ultima = await sync.cargaInicial();
+    voltas += 1;
+  }
+  assert.equal(ultima.concluido, true);
+  assert.ok(voltas > 1);
+  const clientes = await db.getStore().listarClientes();
+  assert.equal(clientes.length, 2);
+  const arquivos = await db.getStore().listarArquivos();
+  assert.ok(!arquivos.some(function (a) { return a.file_id === 'file-backup-fin'; }));
+  assert.ok(listas >= 1);
+
+  process.env.SENA_HIBRIDO_PASSOS_MAX = '1';
+  const conf1 = await sync.conferir();
+  assert.equal(conf1.concluido, false);
+  let conf = conf1;
+  let voltasConf = 1;
+  while (!conf.concluido && voltasConf < 40) {
+    conf = await sync.conferir();
+    voltasConf += 1;
+  }
+  assert.equal(conf.concluido, true);
+  assert.ok(voltasConf > 1);
+  delete process.env.SENA_HIBRIDO_PASSOS_MAX;
+  delete process.env.SENA_HIBRIDO_LOTE_ARQUIVOS;
+  drive.listChildren = original;
 });
 
 test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {

@@ -1,0 +1,56 @@
+{
+  "v": 3,
+  "base": { "c1": 10, "c2": 20 },
+  "settings": { "minRaissa": 0 },
+  "items": [
+    {
+      "id": "cx-pj-mensal",
+      "cat": "clientes",
+      "day": 10,
+      "rec": true,
+      "desc": "Mensalidade PJ fictícia",
+      "from": "2026-12-10",
+      "tipo": "in",
+      "active": true,
+      "amount": 1500,
+      "client": "Cliente PJ fictício",
+      "to": null,
+      "conta": "pj",
+      "offbook": false,
+      "raissa": false,
+      "custom": false,
+      "dilui": false
+    },
+    {
+      "id": "cx-pf-retirada",
+      "cat": "pessoal",
+      "day": 5,
+      "rec": true,
+      "desc": "Retirada PF fictícia",
+      "from": "2026-11-05",
+      "tipo": "out",
+      "active": true,
+      "amount": 200,
+      "client": "Pessoa fictícia",
+      "conta": "pf"
+    },
+    {
+      "id": "cx-pj-software",
+      "cat": "software",
+      "day": 3,
+      "rec": false,
+      "desc": "Fornecedor PJ fictício",
+      "from": "2026-12-03",
+      "tipo": "out",
+      "active": true,
+      "amount": 90,
+      "client": "Fornecedor fictício",
+      "conta": "pj"
+    }
+  ],
+  "ov": {
+    "cx-pj-mensal@2026-12-10": { "date": "2026-12-11", "status": "paid", "amount": 1500 },
+    "cx-pf-retirada@2026-12-05": { "status": "open" }
+  },
+  "sim": {}
+}
