@@ -1,0 +1,98 @@
+# Evolution API v2 para a ponte Pré-vendas (Galisteu SENA).
+# Versão fixa: evoapicloud/evolution-api:v2.3.8
+# Postgres e Redis ficam só na rede interna. HTTPS entra pelo Caddy (VPS)
+# ou pelo proxy do EasyPanel.
+#
+# Não coloque segredos neste arquivo. Copie .env.example para .env.
+
+name: galisteu-evolution
+
+services:
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8
+    container_name: galisteu_evolution_api
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+      evolution-redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks:
+      - evolution-net
+    expose:
+      - "8080"
+    # Sem ports públicos: o Caddy (perfil vps) ou o EasyPanel publica o HTTPS.
+
+  evolution-postgres:
+    image: postgres:15.10
+    container_name: galisteu_evolution_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DATABASE}
+      POSTGRES_USER: ${POSTGRES_USERNAME}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - evolution_postgres:/var/lib/postgresql/data
+    networks:
+      - evolution-net
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  evolution-redis:
+    image: redis:7.4.2
+    container_name: galisteu_evolution_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - evolution_redis:/data
+    networks:
+      evolution-net:
+        aliases:
+          - evolution-redis
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
+  caddy:
+    image: caddy:2.9.1
+    container_name: galisteu_evolution_caddy
+    restart: unless-stopped
+    profiles: ["vps"]
+    depends_on:
+      - evolution-api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      EVOLUTION_DOMAIN: ${EVOLUTION_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - evolution-net
+
+volumes:
+  evolution_instances:
+  evolution_postgres:
+  evolution_redis:
+  caddy_data:
+  caddy_config:
+
+networks:
+  evolution-net:
+    name: galisteu-evolution-net
+    driver: bridge
