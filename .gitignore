@@ -1,6 +1,7 @@
 .vercel
 .DS_Store
 node_modules
+infra/evolution/.env
 __pycache__/
 *.pyc
 .jarvis-spool*.jsonl
