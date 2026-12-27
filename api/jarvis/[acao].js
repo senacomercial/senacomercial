@@ -6,6 +6,7 @@
 //   GET  /api/jarvis/saude               (sem chave) -> {ok, armazenamento, chaves}
 //   Fase 3: GET /api/jarvis/paineis (leitura) e POST /api/jarvis/painel[/<aba>] (chave do bot dono) — ver lib/jarvis-paineis.js
 //   Pré-vendas: /api/jarvis/pre-vendas/* (desligado por padrão) — ver lib/pre-vendas.js
+//   Tempo real (JARVIS_TEMPO_REAL_ATIVO=1): POST/GET /api/jarvis/eventos, GET /api/jarvis/bots, GET /api/jarvis/fluxo (SSE)
 // Armazenamento: Neon Postgres (JARVIS_DATABASE_URL ou DATABASE_URL).
 // As chaves ficam somente em variaveis de ambiente. Nada do corpo e registrado em log.
 
@@ -14,6 +15,7 @@ const db = require('../../lib/jarvis-db');
 const { logFalhaJarvis } = require('../../lib/jarvis-log');
 const paineis = require('../../lib/jarvis-paineis'); // Fase 3: painéis por aba
 const preVendas = require('../../lib/pre-vendas'); // ponte WhatsApp Pré-vendas
+const tempoReal = require('../../lib/jarvis-tempo-real'); // tempo real: desligado por padrão
 
 const MAX_TEXTO = 20000;
 const MAX_STATUS = 200000;
@@ -124,6 +126,10 @@ module.exports = async function handler(req, res) {
     if (acao === 'paineis') return await paineis.getPaineis(req, res);
     if (acao === 'painel') return await paineis.postPainel(req, res); // POST /api/jarvis/painel?aba=<aba>
     if (acao === 'pre-vendas') return await preVendas(req, res);
+    // Tempo real: só intercepta quando JARVIS_TEMPO_REAL_ATIVO=1. Desligado, cai no 404/503 de sempre.
+    if (tempoReal.ativo() && (acao === 'eventos' || acao === 'fluxo' || acao === 'bots')) {
+      return await tempoReal.handle(req, res, acao);
+    }
 
     if (!writeKey || !readKey || !db.armazenamentoConfigurado()) {
       return send(res, 503, { ok: false, erro: 'canal nao configurado' });

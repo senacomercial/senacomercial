@@ -13,6 +13,11 @@
       "permanent": false
     }
   ],
+  "functions": {
+    "api/jarvis/[acao].js": {
+      "maxDuration": 300
+    }
+  },
   "headers": [
     {
       "source": "/assets/(fonts|vendor|img)/(.*)",

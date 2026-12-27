@@ -12,7 +12,14 @@ const painel = require(path.join(raiz, 'api/jarvis/painel/[aba].js'));
 Object.assign(process.env, {
   JARVIS_DATABASE_URL: 'postgresql://teste:teste@localhost/jarvis',
   JARVIS_READ_KEY: 'leitura-ficticia-teste', JARVIS_WRITE_KEY: 'escrita-ficticia-teste',
-  JARVIS_PAINEL_KEY_MAVIS: 'painel-mavis-ficticia', JARVIS_PAINEL_KEY_ORQUESTRADOR: 'painel-orq-ficticia', JARVIS_PAINEL_KEY_FINANCEIRO: 'painel-fin-ficticia'
+  JARVIS_PAINEL_KEY_MAVIS: 'painel-mavis-ficticia', JARVIS_PAINEL_KEY_ORQUESTRADOR: 'painel-orq-ficticia', JARVIS_PAINEL_KEY_FINANCEIRO: 'painel-fin-ficticia',
+  JARVIS_TEMPO_REAL_ATIVO: process.env.JARVIS_TEMPO_REAL_ATIVO || '1',
+  JARVIS_BOT_KEY_SDR_SENA_V4: 'bot-sdr-ficticia-teste',
+  JARVIS_BOT_KEY_MAVIS: 'bot-mavis-ficticia-teste',
+  JARVIS_BOT_KEY_ORQUESTRADOR: 'bot-orq-ficticia-teste',
+  JARVIS_BOT_KEY_FINANCEIRO: 'bot-fin-ficticia-teste',
+  JARVIS_TEMPO_REAL_POLL_MS: process.env.JARVIS_TEMPO_REAL_POLL_MS || '1000',
+  JARVIS_TEMPO_REAL_STREAM_MS: process.env.JARVIS_TEMPO_REAL_STREAM_MS || '4000'
 });
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
