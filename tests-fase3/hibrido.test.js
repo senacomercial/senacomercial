@@ -1278,6 +1278,330 @@ test('carga e conferência retomam depois de um lote parcial e ignoram _backup',
   drive.listChildren = original;
 });
 
+function caixaGrandeFicticio(ajusteValor) {
+  const items = [];
+  for (let i = 0; i < 242; i++) {
+    const rec = i < 47;
+    items.push({
+      id: 'cx-grande-' + String(i).padStart(3, '0'),
+      cat: i % 5 === 0 ? 'clientes' : 'operacao',
+      day: 10,
+      rec: rec,
+      desc: 'Cadastro ficticio ' + i,
+      from: rec ? '2026-01-10' : '2026-12-10',
+      tipo: i % 2 === 0 ? 'in' : 'out',
+      active: true,
+      amount: (ajusteValor || 100) + i,
+      client: 'Cliente ficticio ' + i,
+      to: rec ? '2027-01-10' : null,
+      conta: i % 3 === 0 ? 'pf' : 'pj',
+      offbook: false,
+      raissa: false
+    });
+  }
+  const ov = {};
+  for (let i = 0; i < 220; i++) {
+    const cad = items[i % items.length];
+    const data = cad.rec ? '2026-0' + String((i % 9) + 1) + '-10' : cad.from;
+    ov[cad.id + '@' + data] = { amount: 50 + i, status: i % 7 === 0 ? 'paid' : 'open' };
+  }
+  return JSON.stringify({ v: 3, base: {}, settings: { minRaissa: 0 }, items: items, ov: ov, sim: {} });
+}
+
+function progressoAntigo(trabalho) {
+  return [
+    trabalho.tipo || '',
+    trabalho.fase || '',
+    trabalho.indice == null ? '' : trabalho.indice,
+    trabalho.aplicados == null ? '' : trabalho.aplicados,
+    trabalho.concluidos_arquivos == null ? '' : trabalho.concluidos_arquivos,
+    trabalho.concluido ? '1' : '0'
+  ].join('|');
+}
+
+test('conferência na indexação mede pastas, fila e arquivos e retoma a cadeia parada', async () => {
+  await sync.cargaInicial();
+  for (let i = 0; i < 18; i++) {
+    drive.add({
+      id: 'pasta-idx-' + i,
+      name: 'Pasta-Idx-' + i,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [i === 0 ? RAIZ : 'pasta-idx-' + (i - 1)],
+      conteudo: ''
+    });
+  }
+  const original = drive.listChildren.bind(drive);
+  drive.listChildren = async function (folderId) {
+    await new Promise(function (resolve) { setTimeout(resolve, 25); });
+    return original(folderId);
+  };
+  process.env.SENA_HIBRIDO_ORCAMENTO_MS = '200';
+  const primeira = await sync.conferir();
+  assert.equal(primeira.concluido, false);
+  assert.equal(primeira.fase, 'indexar');
+  const meio = await db.getStore().lerTrabalho();
+  assert.equal(meio.fase, 'indexar');
+  assert.equal(meio.indice, 0);
+  assert.ok((meio.pastas || 0) > 0);
+  assert.ok((meio.fila || []).length > 0);
+  const antigo = progressoAntigo(meio);
+  const atual = sync.progressoTrabalho(meio);
+  assert.notEqual(atual, antigo);
+  assert.ok(atual.indexOf(String(meio.pastas)) !== -1);
+
+  meio.continuacoes = 1;
+  meio.ultimo_progresso = antigo;
+  await db.getStore().salvarTrabalho(meio);
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '1';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  const fetchOrig = global.fetch;
+  let continuacoes = 0;
+  global.fetch = async function (url, opts) {
+    continuacoes += 1;
+    assert.ok(continuacoes < 40, 'cadeia de indexacao sem fim');
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron, 'x-sena-continuacao': '1' },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    await sync.aguardarCronPendente();
+    return { ok: true, status: res.statusCode };
+  };
+  const segue = await sync.agendarContinuacaoConferencia();
+  assert.equal(segue.agendado, true);
+  await sync.aguardarCronPendente();
+  let trabalho = await db.getStore().lerTrabalho();
+  let voltas = 0;
+  while (!trabalho.concluido && voltas < 40) {
+    const passo = await sync.conferir();
+    if (passo.concluido) break;
+    trabalho = await db.getStore().lerTrabalho();
+    voltas += 1;
+  }
+  trabalho = await db.getStore().lerTrabalho();
+  assert.equal(trabalho.concluido, true);
+  assert.ok(continuacoes >= 1);
+
+  const parado = {
+    tipo: 'conferencia',
+    fase: 'indexar',
+    indice: 0,
+    pastas: 4,
+    fila: [{ id: 'pasta-idx-3', caminho: 'Pasta-Idx-3' }],
+    arquivos: [{ id: 'a' }],
+    continuacoes: 2,
+    concluido: false
+  };
+  parado.ultimo_progresso = sync.progressoTrabalho(parado);
+  await db.getStore().salvarTrabalho(parado);
+  const sem = await sync.agendarContinuacaoConferencia();
+  assert.equal(sem.agendado, false);
+  assert.equal(sem.motivo, 'sem-progresso');
+  const avisos = await db.getStore().listarAvisos();
+  assert.ok(avisos.some(function (a) { return a.motivo === 'continuacao-sem-progresso'; }));
+
+  await db.getStore().salvarTrabalho({
+    tipo: 'conferencia',
+    fase: 'indexar',
+    indice: 0,
+    pastas: 2,
+    fila: [{ id: RAIZ, caminho: '' }],
+    arquivos: [],
+    avisosNeon: [],
+    abertos: [],
+    formatos: { legado: 0, caixa: 0, json: 0, invalido: 0 },
+    continuacoes: 3,
+    ultimo_progresso: 'conferencia|indexar|0|||0',
+    concluido: false
+  });
+  delete process.env.SENA_HIBRIDO_ORCAMENTO_MS;
+  drive.listChildren = original;
+  const retomada = await sync.conferir();
+  assert.equal(retomada.ok, true);
+  let fim = retomada;
+  let n = 0;
+  while (!fim.concluido && n < 20) {
+    fim = await sync.conferir();
+    n += 1;
+  }
+  assert.equal(fim.concluido, true);
+
+  global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  process.env.SENA_HIBRIDO_AUTOMACAO_ATIVA = '0';
+});
+
+test('financeiro grande grava em lote, só o que mudou e sem ficar parcial', async () => {
+  const caixaLib = require(path.join(raiz, 'lib/sena-hibrido-caixa'));
+  const json = caixaGrandeFicticio(100);
+  const parsed = md.parseFinanceiro('00-Direcao/Financeiro/2026-12.md', json);
+  assert.equal(parsed.cadastros.length, 242);
+  assert.equal(parsed.ajustes.length, 220);
+  process.env.SENA_HIBRIDO_MES_REF = '2026-12';
+  const ocs = caixaLib.gerarOcorrencias(parsed.cadastros, parsed.ajustes, '2027-12', {
+    settings: parsed.estado.dados.settings,
+    mesAtual: '2026-12'
+  });
+  assert.equal(ocs.length, 806);
+  drive.add({
+    id: 'file-caixa-grande',
+    name: '2026-12.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: json,
+    md5Checksum: 'md5-caixa-grande',
+    modifiedTime: '2026-12-10T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_LOTE_FINANCEIRO = '40';
+  await sync.cargaInicial();
+  const store = db.getStore();
+  const bruto = await store.listarFinanceiroBruto({ incluirInativos: true });
+  assert.equal(bruto.filter(function (x) { return x.especie === 'cadastro' && !x.inativo; }).length, 242);
+  assert.equal(bruto.filter(function (x) { return x.especie === 'ajuste' && !x.inativo; }).length, 220);
+  assert.equal(bruto.filter(function (x) { return x.especie === 'ocorrencia' && !x.inativo; }).length, 806);
+  const cont1 = store.contadoresFinanceiro();
+  assert.ok(cont1.lotes >= 1);
+  assert.ok(cont1.lotes < cont1.escritas);
+  assert.ok(!(await store.listarFinanceiroBruto({ incluirInativos: true })).some(function (x) {
+    return String(x.id).indexOf('__rascunho:') === 0;
+  }));
+
+  const json2 = caixaGrandeFicticio(100);
+  drive.mutate('file-caixa-grande', {
+    conteudo: json2,
+    md5Checksum: 'md5-caixa-grande',
+    modifiedTime: '2026-12-11T12:00:00.000Z'
+  });
+  await store.salvarEstadoSync({ page_token: '1' });
+  const antes = store.contadoresFinanceiro();
+  await sync.puxarMudancas();
+  const depoisIgual = store.contadoresFinanceiro();
+  assert.equal(depoisIgual.escritas, antes.escritas);
+
+  const json3 = caixaGrandeFicticio(101);
+  drive.mutate('file-caixa-grande', {
+    conteudo: json3,
+    md5Checksum: 'md5-caixa-grande-2',
+    modifiedTime: '2026-12-12T12:00:00.000Z'
+  });
+  await sync.puxarMudancas();
+  const depoisMudou = store.contadoresFinanceiro();
+  assert.ok(depoisMudou.escritas > depoisIgual.escritas);
+  assert.ok((depoisMudou.escritas - depoisIgual.escritas) < 806 + 242 + 220);
+  const cad = (await store.listarFinanceiroBruto()).find(function (x) { return x.id === 'cx-grande-000'; });
+  assert.equal(cad.campos.amount.valor, 101);
+
+  const publicadosAntes = (await store.listarFinanceiroBruto()).map(function (x) { return x.id + ':' + (x.campos && x.campos.amount && x.campos.amount.valor); }).sort().join('|');
+  let viuParcial = false;
+  global.__senaAposLoteFinanceiro = async function () {
+    const agora = (await store.listarFinanceiroBruto()).map(function (x) { return x.id + ':' + (x.campos && x.campos.amount && x.campos.amount.valor); }).sort().join('|');
+    if (agora !== publicadosAntes) viuParcial = true;
+  };
+  const json4 = caixaGrandeFicticio(102);
+  drive.mutate('file-caixa-grande', {
+    conteudo: json4,
+    md5Checksum: 'md5-caixa-grande-3',
+    modifiedTime: '2026-12-13T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_ORCAMENTO_MS = '200';
+  global.__senaAposLoteFinanceiro = async function () {
+    await new Promise(function (resolve) { setTimeout(resolve, 80); });
+    const agora = (await store.listarFinanceiroBruto()).map(function (x) { return x.id + ':' + (x.campos && x.campos.amount && x.campos.amount.valor); }).sort().join('|');
+    if (agora !== publicadosAntes) viuParcial = true;
+  };
+  const parcial = await sync.puxarMudancas();
+  assert.equal(viuParcial, false);
+  let volta = parcial;
+  let n = 0;
+  while (volta && volta.continuar && n < 80) {
+    volta = await sync.puxarMudancas();
+    n += 1;
+  }
+  delete global.__senaAposLoteFinanceiro;
+  assert.equal(viuParcial, false);
+  const cad2 = (await store.listarFinanceiroBruto()).find(function (x) { return x.id === 'cx-grande-000'; });
+  assert.equal(cad2.campos.amount.valor, 102);
+  delete process.env.SENA_HIBRIDO_LOTE_FINANCEIRO;
+  delete process.env.SENA_HIBRIDO_ORCAMENTO_MS;
+  delete process.env.SENA_HIBRIDO_MES_REF;
+});
+
+test('webhook de financeiro grande não perde mudança e conclui em mais de uma chamada', async () => {
+  const json = caixaGrandeFicticio(100);
+  drive.add({
+    id: 'file-caixa-grande',
+    name: '2026-12.md',
+    mimeType: 'text/markdown',
+    parents: ['pasta-fin'],
+    conteudo: json,
+    md5Checksum: 'md5-caixa-wh',
+    modifiedTime: '2026-12-10T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_MES_REF = '2026-12';
+  await sync.cargaInicial();
+  await sync.criarOuRenovarCanal();
+  const store = db.getStore();
+  drive.mutate('file-caixa-grande', {
+    conteudo: caixaGrandeFicticio(130),
+    md5Checksum: 'md5-caixa-wh-2',
+    modifiedTime: '2026-12-14T12:00:00.000Z'
+  });
+  process.env.SENA_HIBRIDO_LOTE_FINANCEIRO = '25';
+  process.env.SENA_HIBRIDO_ORCAMENTO_MS = '200';
+  process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL = 'https://exemplo.teste/api/sena/cron-conferencia';
+  global.__senaAposLoteFinanceiro = async function () {
+    await new Promise(function (resolve) { setTimeout(resolve, 80); });
+  };
+  const fetchOrig = global.fetch;
+  let continuacoes = 0;
+  global.fetch = async function () {
+    continuacoes += 1;
+    assert.ok(continuacoes < 40);
+    const req = {
+      method: 'GET',
+      url: '/api/sena/cron-conferencia',
+      query: { acao: 'cron-conferencia' },
+      headers: { authorization: 'Bearer ' + K.cron, 'x-sena-continuacao': '1' },
+      on: function () {}
+    };
+    const res = mkRes();
+    await handler(req, res);
+    await sync.aguardarCronPendente();
+    return { ok: true, status: res.statusCode };
+  };
+  const headers = {
+    'x-goog-channel-id': (await store.lerCanalAtivo()).id,
+    'x-goog-channel-token': K.webhook,
+    'x-goog-resource-state': 'change',
+    'x-goog-message-number': '77'
+  };
+  const wh = await sync.processarWebhook(headers);
+  assert.equal(wh.ok, true);
+  await sync.aguardarCronPendente();
+  let n = 0;
+  let cad = (await store.listarFinanceiroBruto()).find(function (x) { return x.id === 'cx-grande-000'; });
+  while ((!cad || cad.campos.amount.valor !== 130) && n < 80) {
+    await sync.puxarMudancas();
+    cad = (await store.listarFinanceiroBruto()).find(function (x) { return x.id === 'cx-grande-000'; });
+    n += 1;
+  }
+  assert.equal(cad.campos.amount.valor, 130);
+  const repetido = await sync.processarWebhook(headers);
+  assert.equal(repetido.ok, true);
+  const cad2 = (await store.listarFinanceiroBruto()).find(function (x) { return x.id === 'cx-grande-000'; });
+  assert.equal(cad2.campos.amount.valor, 130);
+  delete global.__senaAposLoteFinanceiro;
+  global.fetch = fetchOrig;
+  delete process.env.SENA_HIBRIDO_LOTE_FINANCEIRO;
+  delete process.env.SENA_HIBRIDO_ORCAMENTO_MS;
+  delete process.env.SENA_HIBRIDO_CRON_CONFERENCIA_URL;
+  delete process.env.SENA_HIBRIDO_MES_REF;
+});
+
 test('conexão dedicada não cai para JARVIS_DATABASE_URL nem DATABASE_URL', () => {
   const cfg = require(path.join(raiz, 'lib/sena-hibrido-config'));
   assert.equal(cfg.databaseUrl(), '');
