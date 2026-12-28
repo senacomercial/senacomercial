@@ -6,9 +6,9 @@ Comando:
 npm test
 ```
 
-Resultado em 2026-12-27, só com Drive simulado, store em memória e dados fictícios:
+Resultado em 2026-12-28, só com Drive simulado, store em memória e dados fictícios:
 
-- Node: 107 testes, 105 ok, 2 pulados (Postgres local indisponível), 0 falha
+- Node: 112 testes, 110 ok, 2 pulados (Postgres local indisponível), 0 falha
 - Python: 5 testes, ok
 
 Regressões da revisão do PR #29:
@@ -40,5 +40,9 @@ Regressões da revisão do PR #29:
 - cron com carga incompleta retoma a carga e não entra em cadeia sem fim
 - continuação do cron ignora Host e não segue redirecionamento
 - contador do cron zera a cada dia; a chamada atual termina antes da próxima concluir o trabalho
+- conferência na indexação mede pastas, fila e arquivos; a cadeia parada retoma; falta real de progresso ainda grava `continuacao-sem-progresso`
+- financeiro fictício com 242 cadastros, 220 ajustes e 806 ocorrências grava em lote, só o que mudou, e a leitura não vê rascunho parcial
+- webhook de financeiro grande não perde a mudança e conclui em mais de uma chamada
+- publicação financeira no Postgres emulado preserva ids originais (`cx-grande-000`, `ajuste:...`) e a atualização seguinte altera as mesmas linhas
 
-Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada.
+Nenhuma migração foi executada no Neon real. Nenhum webhook da conta real foi ativado. A automação permanece desligada. Este trabalho não exige migração nova: o rascunho usa a tabela financeira já existente e os mesmos GRANTs.

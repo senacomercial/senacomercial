@@ -168,6 +168,7 @@ Opcionais:
 - `SENA_HIBRIDO_LOCK_MS`
 - `SENA_HIBRIDO_ORCAMENTO_MS` (padrão 45 s, abaixo do teto de 60 s)
 - `SENA_HIBRIDO_LOTE_ARQUIVOS`
+- `SENA_HIBRIDO_LOTE_FINANCEIRO` (padrão 80)
 - `SENA_HIBRIDO_PARALELO`
 - `SENA_HIBRIDO_FUSO` (padrão `America/Fortaleza`)
 - `SENA_HIBRIDO_MES_REF` (`AAAA-MM`, só para teste)
@@ -195,13 +196,19 @@ Os testes sobem Drive em memória, store em memória e o Cofre fictício em `exe
 
 ## Carga, sincronização e conferência na Vercel
 
-A função `/api/sena/*` tem teto de 60 s. A carga, a conferência e a correção gravam o progresso em `sena_sync_estado.trabalho` e param perto de 45 s. A resposta `202` com `continuar: true` pede outra chamada; a seguinte retoma do cursor.
+A função `/api/sena/*` tem teto de 60 s. A carga, a correção, a conferência, o `puxar` e o webhook gravam o progresso em `sena_sync_estado.trabalho` e param perto de 45 s. A resposta `202` com `continuar: true` pede outra chamada; a seguinte retoma do cursor.
 
-A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. A gravação segue em lote. Nada é apagado.
+A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. Nada é apagado.
+
+O financeiro não é gravado linha a linha. Cadastros, ajustes, estado e ocorrências entram em lote, e só o registro que mudou é reescrito. A publicação é atômica: o rascunho fica em ids `__rascunho:` na mesma tabela `sena_cofre_financeiro`, invisível para a leitura, e só então substitui o conjunto publicado. O prefixo tem 11 caracteres; o Postgres copia o id com `substring(id from 12)`. O filtro usa `starts_with`, para `_` não virar curinga. Os papéis `sena_hibrido_app` e `sena_financeiro_app` permanecem iguais. Não há migração nova.
 
 A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. Se a conferência diária encontra carga incompleta, o cron retoma a carga e só depois confere. Se uma chamada não terminar, a próxima `GET /api/sena/cron-conferencia` é disparada com `CRON_SECRET`. O destino sai só de `SENA_HIBRIDO_CRON_CONFERENCIA_URL` ou do domínio confiável da Vercel (`VERCEL_PROJECT_PRODUCTION_URL` ou `VERCEL_URL`). O cabeçalho `Host` não decide esse destino. A chamada usa `redirect: 'manual'` e não segue redirecionamento com o segredo.
 
-Toda continuação, de carga ou de conferência, incrementa o contador global. O limite é 80. Se o progresso não mudar, a cadeia para e grava `continuacao-sem-progresso`. No limite, grava `continuacao-limite`.
+Toda continuação, de carga, conferência ou webhook incompleto, incrementa o contador global. O limite é 80. A medida de progresso inclui fase, índice, aplicados, pastas indexadas, fila de pastas, arquivos encontrados, cursores de fechamento, rascunho financeiro e puxada. Na indexação o índice de arquivos fica em 0; o avanço real está nas pastas, na fila e na lista de arquivos. Se esse avanço não mudar, a cadeia para e grava `continuacao-sem-progresso`. No limite, grava `continuacao-limite`.
+
+A conferência parada com `continuacao-sem-progresso` permanece retomável: o ponto de indexação continua em `trabalho`. `POST /api/sena/conferencia` retoma dali. O cron do dia seguinte zera o contador e o registro de progresso e também retoma. Nada é apagado.
+
+Se o webhook do Drive não couber numa chamada, a mudança fica pendente, a resposta é `202` e a continuação autenticada retoma até publicar o financeiro completo. A leitura continua vendo o conjunto anterior até essa publicação.
 
 No início de cada execução diária do cron, o contador e o registro de progresso zeram. O ponto de retomada do trabalho permanece. O limite vale só dentro da mesma cadeia.
 
@@ -243,6 +250,7 @@ Não executar a partir deste PR.
 - No Hobby, o cron roda uma vez por dia, em qualquer minuto da hora marcada (UTC).
 - A conferência não corrige o Drive. Se a cópia no Neon foi alterada e o arquivo do Drive não mudou, a conferência registra `alterado-somente-no-neon` e não apaga o registro.
 - Store em memória só vale com `SENA_HIBRIDO_PERMITIR_MEMORIA=1` (testes).
+- Este PR não faz merge, deploy, webhook real, migração nem liga a automação.
 - Sem Postgres local nesta máquina, o SQL de produção foi exercitado pelo store em memória; a migração não foi aplicada no Neon real.
 - Este PR não faz deploy, merge, webhook real nem liga a automação.
 
