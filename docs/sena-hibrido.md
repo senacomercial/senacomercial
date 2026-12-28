@@ -200,7 +200,7 @@ A função `/api/sena/*` tem teto de 60 s. A carga, a correção, a conferência
 
 A varredura ignora `_backup`, pastas proibidas e pastas em hash. A listagem do Drive e o download usam paralelismo curto. Nada é apagado.
 
-O financeiro não é gravado linha a linha. Cadastros, ajustes, estado e ocorrências entram em lote, e só o registro que mudou é reescrito. A publicação é atômica: o rascunho fica em ids `__rascunho:` na mesma tabela `sena_cofre_financeiro`, invisível para a leitura, e só então substitui o conjunto publicado. Os papéis `sena_hibrido_app` e `sena_financeiro_app` permanecem iguais. Não há migração nova.
+O financeiro não é gravado linha a linha. Cadastros, ajustes, estado e ocorrências entram em lote, e só o registro que mudou é reescrito. A publicação é atômica: o rascunho fica em ids `__rascunho:` na mesma tabela `sena_cofre_financeiro`, invisível para a leitura, e só então substitui o conjunto publicado. O prefixo tem 11 caracteres; o Postgres copia o id com `substring(id from 12)`. O filtro usa `starts_with`, para `_` não virar curinga. Os papéis `sena_hibrido_app` e `sena_financeiro_app` permanecem iguais. Não há migração nova.
 
 A carga baixa só arquivo no escopo e não guarda o conteúdo no progresso. Se a conferência diária encontra carga incompleta, o cron retoma a carga e só depois confere. Se uma chamada não terminar, a próxima `GET /api/sena/cron-conferencia` é disparada com `CRON_SECRET`. O destino sai só de `SENA_HIBRIDO_CRON_CONFERENCIA_URL` ou do domínio confiável da Vercel (`VERCEL_PROJECT_PRODUCTION_URL` ou `VERCEL_URL`). O cabeçalho `Host` não decide esse destino. A chamada usa `redirect: 'manual'` e não segue redirecionamento com o segredo.
 
